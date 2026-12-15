@@ -23,8 +23,10 @@ def fetch_service_tags(location: str):
     )
     service_tags = client.service_tags.list(location=location)
 
-    if service_tags and service_tags.values:
-        return [tag.name for tag in service_tags.values if hasattr(tag, "name")]  # type: ignore
+    # azure-mgmt-network >= 32 models are mappings: `.values` is dict.values(),
+    # the API's "values" field is exposed as `values_property`.
+    if service_tags and service_tags.values_property:
+        return [tag.name for tag in service_tags.values_property if tag.name]
     else:
         raise RuntimeError("Failed to fetch service tags")
 

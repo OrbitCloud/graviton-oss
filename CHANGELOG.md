@@ -1,3 +1,9 @@
+## v0.100.0 (2026-12-16)
+
+### Feat
+
+- **az_fabric**: add Microsoft Fabric capacity component (#321)
+
 ## v0.99.1 (2026-12-16)
 
 ### Fix

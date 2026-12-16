@@ -13,8 +13,12 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      # Pin uv too: without `version`, setup-uv installs the latest release, so a new uv
+      # could change `uv sync --locked` with no commit here. Dependabot does not bump this
+      # input; update it by hand.
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
+          version: "0.13.16"
           enable-cache: true
 
       # No --no-build: pulumiverse-time publishes only an sdist, so uv has to build it, as

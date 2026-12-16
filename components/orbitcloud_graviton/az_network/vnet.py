@@ -371,11 +371,11 @@ class Vnet(ComponentResource):
         def _ipgroup_export() -> dict | None:
             if self.ip_groups:
                 ip_group_export: dict[str, Any] = {}
-                for name, ip_group in self.ip_groups.items():
+                for name, ip_group_resource in self.ip_groups.items():
                     ip_group_export[name] = {
-                        "name": ip_group.name.apply(lambda x: x),
-                        "id": ip_group.id.apply(lambda x: x),
-                        "ip_addresses": ip_group.ip_addresses.apply(lambda x: x),
+                        "name": ip_group_resource.name.apply(lambda x: x),
+                        "id": ip_group_resource.id.apply(lambda x: x),
+                        "ip_addresses": ip_group_resource.ip_addresses.apply(lambda x: x),
                     }
                 return ip_group_export
 

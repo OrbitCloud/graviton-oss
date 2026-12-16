@@ -31,7 +31,7 @@ class PulumiConfigSettingsSource(PydanticBaseSettingsSource):
         config = pulumi.Config(name=bag)
         return config, alias
 
-    def get_field_type(self, field_type: type) -> type:
+    def get_field_type(self, field_type: Any) -> Any:
         # Unwrap Optional[]
         field_type = get_args(field_type)[0] if field_type == field_type | None else field_type
 

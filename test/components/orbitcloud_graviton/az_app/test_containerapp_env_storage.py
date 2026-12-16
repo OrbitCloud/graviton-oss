@@ -160,6 +160,33 @@ class TestContainerAppEnvConfigStorage:
         assert config.storage is not None
         assert len(config.storage) == 1
 
+    def test_two_managed_storages_with_file_shares_rejected(self) -> None:
+        """Each storage account with file shares creates `FileServiceProperties` named after
+        the workload, so a second one has the same URN and the deployment fails."""
+        with pytest.raises(
+            ValidationError, match="Only one managed storage may define file shares"
+        ):
+            ContainerAppEnvConfig(
+                storage=[
+                    ManagedStorage(
+                        name="data", file_shares=[ManagedStorageFileShare(name="share1")]
+                    ),
+                    ManagedStorage(
+                        name="logs", file_shares=[ManagedStorageFileShare(name="logshare")]
+                    ),
+                ]
+            )
+
+    def test_one_managed_storage_with_file_shares_next_to_empty_ones_is_valid(self) -> None:
+        config = ContainerAppEnvConfig(
+            storage=[
+                ManagedStorage(name="data", file_shares=[ManagedStorageFileShare(name="share1")]),
+                ManagedStorage(name="logs", file_shares=[]),
+            ]
+        )
+        assert config.storage is not None
+        assert len(config.storage) == 2
+
     def test_tags_defaults_to_none(self) -> None:
         config = ContainerAppEnvConfig()
         assert config.tags is None
@@ -352,7 +379,8 @@ def test_environment_storages_access_modes(stack: AzureStack) -> None:
 
 @pulumi.runtime.test
 def test_multiple_managed_storages(stack: AzureStack) -> None:
-    """Multiple ManagedStorage entries create multiple storage accounts and environment storages."""
+    """Multiple ManagedStorage entries create one storage account each, and an environment
+    storage per file share. Only one of them may define file shares."""
     config = ContainerAppEnvConfig(
         storage=[
             ManagedStorage(
@@ -361,7 +389,7 @@ def test_multiple_managed_storages(stack: AzureStack) -> None:
             ),
             ManagedStorage(
                 name="logs",
-                file_shares=[ManagedStorageFileShare(name="logshare")],
+                file_shares=[],
             ),
         ]
     )
@@ -369,7 +397,53 @@ def test_multiple_managed_storages(stack: AzureStack) -> None:
     assert cae.storage_accounts is not None
     assert len(cae.storage_accounts) == 2
     assert cae.environment_storages is not None
-    assert len(cae.environment_storages) == 2
+    assert len(cae.environment_storages) == 1
+
+
+@pulumi.runtime.test
+def test_single_managed_storage_aliases_previous_component_name(
+    stack: AzureStack,
+) -> pulumi.Output[None]:
+    """A lone managed storage takes over the `st-{workload_name}` component it had before."""
+    config = ContainerAppEnvConfig(
+        storage=[ManagedStorage(name="data", file_shares=[ManagedStorageFileShare(name="s1")])]
+    )
+    cae = ContainerAppEnv(stack=stack, config=config)
+    assert cae.storage_accounts is not None
+    sa = cae.storage_accounts[0]
+
+    def check(args: list) -> None:
+        urn, *aliases = args
+        assert urn.endswith("Graviton:az_storage:StorageAccount::st-stcaedatatest001"), urn
+        assert len(aliases) == 1, aliases
+        assert aliases[0].endswith("Graviton:az_storage:StorageAccount::st-workload"), aliases
+
+    return pulumi.Output.all(sa.urn, *sa._aliases).apply(check)
+
+
+@pulumi.runtime.test
+def test_multiple_managed_storages_get_distinct_unaliased_components(
+    stack: AzureStack,
+) -> pulumi.Output[None]:
+    """Several managed storages get their own component names and none claims the old one,
+    since Pulumi rejects two resources aliasing the same URN."""
+    config = ContainerAppEnvConfig(
+        storage=[
+            ManagedStorage(name="data", file_shares=[ManagedStorageFileShare(name="s1")]),
+            ManagedStorage(name="logs", file_shares=[]),
+        ]
+    )
+    cae = ContainerAppEnv(stack=stack, config=config)
+    assert cae.storage_accounts is not None
+    data, logs = cae.storage_accounts
+    assert data._aliases == []
+    assert logs._aliases == []
+
+    def check(urns: list[str]) -> None:
+        assert urns[0].endswith("::st-stcaedatatest001"), urns[0]
+        assert urns[1].endswith("::st-stcaelogstest001"), urns[1]
+
+    return pulumi.Output.all(data.urn, logs.urn).apply(check)
 
 
 @pulumi.runtime.test

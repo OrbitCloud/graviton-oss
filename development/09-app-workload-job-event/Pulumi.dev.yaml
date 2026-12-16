@@ -16,12 +16,10 @@ config:
             queuetrigger:
               rule_type: azure-queue
               metadata:
-                # IMPORTANT: accountName must match the actual deployed storage
-                # account name. The CDK applies naming conventions (prefix, env,
-                # location) so this will differ from the config `name` below.
-                # Run `pulumi stack output` on this stack after deploying to get
-                # the real name, e.g. "steventdevneu01".
-                accountName: steventdevneu01
+                # IMPORTANT: accountName must match the deployed storage account
+                # name, which is the config `name` of the storage account below.
+                # Storage account names are global in Azure: pick your own.
+                accountName: event
                 queueName: tasks
                 queueLength: 5
                 queueLengthStrategy: visibleonly

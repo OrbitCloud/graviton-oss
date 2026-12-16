@@ -1,3 +1,29 @@
+# Changelog
+
+## [0.101.0](https://github.com/OrbitCloud/graviton-oss/compare/0.100.1...v0.101.0) (2026-12-16)
+
+
+### ⚠ BREAKING CHANGES
+
+* **acme_ssl:** acme_ssl now needs pulumiverse-acme >=0.19,<0.25 and creates certificates with key_type "RSA2048". A certificate created with pulumiverse-acme 0.16 or older has keyType "2048" in its state, so the first `pulumi up` replaces it: a new key and certificate, a new Key Vault secret version and new stack exports (the old certificate is not revoked). To keep the existing certificate, before that `up` run `pulumi stack export --file state.json`, change "keyType": "2048" to "RSA2048" in both the inputs and the outputs of each acme:index/certificate:Certificate, and run `pulumi stack import --file state.json`; the next preview then shows only the provider update. `pulumi refresh` does not make this change, and the state cannot go back to pulumiverse-acme 0.16 afterwards.
+
+### Bug Fixes
+
+* **acme_ssl:** use the RSA2048 key type that pulumiverse-acme 0.17+ requires ([d9128dc](https://github.com/OrbitCloud/graviton-oss/commit/d9128dc754395b75c9ecc2ce829a1edb756a40b0))
+* **az_servicebus:** keep public network access on for IP filter rules ([a58b2f7](https://github.com/OrbitCloud/graviton-oss/commit/a58b2f7d5a8707790b6be33e604df9cf202653cd))
+
+## v0.100.1 (2026-12-16)
+
+### Fix
+
+- **az_storage**: give each storage account its own Pulumi resource name (#245)
+
+## v0.100.0 (2026-12-16)
+
+### Feat
+
+- **az_fabric**: add Microsoft Fabric capacity component (#321)
+
 ## v0.99.1 (2026-12-16)
 
 ### Fix

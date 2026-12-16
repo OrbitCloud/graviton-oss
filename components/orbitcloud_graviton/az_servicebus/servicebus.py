@@ -173,6 +173,10 @@ class ServiceBus(pulumi.ComponentResource):
                 namespace_name=self.namespace.name,
                 resource_group_name=self.stack.resource_group.name,
                 default_action=sb.DefaultAction.DENY,
+                # The rule set shares publicNetworkAccess with the namespace, and
+                # pulumi-azure-native >= 3.28 no longer sends "Enabled" by default:
+                # without it the namespace stays closed and the IP rules do nothing.
+                public_network_access=sb.PublicNetworkAccessFlag.ENABLED,
                 ip_rules=[
                     sb.NWRuleSetIpRulesArgs(
                         ip_mask=str(ip),

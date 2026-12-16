@@ -21,6 +21,9 @@ All Python packages live under the `orbitcloud_graviton` namespace.
 
 ## Toolchain and Validation
 
+Dependencies are managed with **uv** (`pyproject.toml` + `uv.lock`): `make install` runs
+`uv sync`, and the `make` targets run their tools with `uv run`.
+
 Run the full validation sequence after any code change:
 
 ```bash
@@ -61,6 +64,10 @@ follows a dev-then-review cycle:
 The full cycle is defined in `.claude/commands/dev-cycle.md`. Agent role definitions live in
 `.claude/agents/dev.md` and `.claude/agents/reviewer.md` -- these are the authoritative source.
 The `.github/agents/` files are derived copies adapted for Copilot frontmatter.
+
+Releases come from Release Please (see "Versioning & Commit messages" in `README.md`): use
+Conventional Commits and never edit `VERSION`, the `pyproject.toml` version or `CHANGELOG.md` by
+hand.
 
 ## Key Patterns
 

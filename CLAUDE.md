@@ -12,7 +12,10 @@ Infrastructure-as-Code library for Azure, built on Pulumi with a Polylith monore
 
 ## Build and Test
 
+Dependencies are managed with [uv](https://docs.astral.sh/uv/) (`pyproject.toml` + `uv.lock`).
+
 ```bash
+make install  # uv sync: create .venv with all dependencies
 make fmt      # Ruff autofix + format
 make lint     # Ruff check (no fix)
 make test     # pytest with coverage
@@ -33,3 +36,5 @@ Run validation before committing: `make fmt && make lint && make test`
 - PR links are automatically surfaced after `git push` via a PostToolUse hook
 - Use `make` targets for all build, lint, and test operations
 - Follow TDD: write a failing test, implement, refactor
+- Releases come from Release Please (README "Versioning & Commit messages"): use Conventional
+  Commits and never edit `VERSION`, the `pyproject.toml` version or `CHANGELOG.md` by hand

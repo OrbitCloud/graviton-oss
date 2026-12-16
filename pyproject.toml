@@ -1,56 +1,65 @@
-[tool.poetry]
-authors = ["Orbit Team <admin@orbit.is>"]
-description = ""
-license = "MIT"
+[project]
 name = "orbitcloud_graviton"
-packages = [
-    { include = "orbitcloud_graviton/acme_ssl", from = "bases" },
-    { include = "orbitcloud_graviton/app_workload", from = "bases" },
-    { include = "orbitcloud_graviton/app_zone", from = "bases" },
-    { include = "orbitcloud_graviton/appservice_suite", from = "bases" },
-    { include = "orbitcloud_graviton/az_acr", from = "components" },
-    { include = "orbitcloud_graviton/az_ai", from = "components" },
-    { include = "orbitcloud_graviton/az_app", from = "components" },
-    { include = "orbitcloud_graviton/az_appconfig", from = "components" },
-    { include = "orbitcloud_graviton/az_appservice", from = "components" },
-    { include = "orbitcloud_graviton/az_backup", from = "components" },
-    { include = "orbitcloud_graviton/az_compute", from = "components" },
-    { include = "orbitcloud_graviton/az_eventgrid", from = "components" },
-    { include = "orbitcloud_graviton/az_eventhub", from = "components" },
-    { include = "orbitcloud_graviton/az_frontdoor", from = "components" },
-    { include = "orbitcloud_graviton/az_iam", from = "components" },
-    { include = "orbitcloud_graviton/az_keyvault", from = "components" },
-    { include = "orbitcloud_graviton/az_lib", from = "components" },
-    { include = "orbitcloud_graviton/az_logic", from = "components" },
-    { include = "orbitcloud_graviton/az_monitor", from = "components" },
-    { include = "orbitcloud_graviton/az_mysql", from = "components" },
-    { include = "orbitcloud_graviton/az_network", from = "components" },
-    { include = "orbitcloud_graviton/az_postgres", from = "components" },
-    { include = "orbitcloud_graviton/az_resources", from = "components" },
-    { include = "orbitcloud_graviton/az_servicebus", from = "components" },
-    { include = "orbitcloud_graviton/az_sql", from = "components" },
-    { include = "orbitcloud_graviton/az_storage", from = "components" },
-    { include = "orbitcloud_graviton/azure_environment", from = "bases" },
-    { include = "orbitcloud_graviton/azure_tenant", from = "bases" },
-    { include = "orbitcloud_graviton/azuresql", from = "bases" },
-    { include = "orbitcloud_graviton/cloud_init", from = "components" },
-    { include = "orbitcloud_graviton/datazone", from = "bases" },
-    { include = "orbitcloud_graviton/entra", from = "components" },
-    { include = "orbitcloud_graviton/entra_external_id", from = "bases" },
-    { include = "orbitcloud_graviton/hubspoke", from = "bases" },
-    { include = "orbitcloud_graviton/landing_zone", from = "bases" },
-    { include = "orbitcloud_graviton/oauth_apps", from = "bases" },
-    { include = "orbitcloud_graviton/ora_queue", from = "components" },
-    { include = "orbitcloud_graviton/oracledb", from = "bases" },
-    { include = "orbitcloud_graviton/pulumi", from = "components" },
-    { include = "orbitcloud_graviton/pulumi_jinja", from = "components" },
-    { include = "orbitcloud_graviton/pulumi_jinja", from = "components" },
-    { include = "orbitcloud_graviton/pulumi_lib", from = "components" },
-    { include = "orbitcloud_graviton/pulumi_mocks", from = "components" },
-    { include = "orbitcloud_graviton/workload_identities", from = "bases" },
-]
+version = "0.101.0"
+description = "Python Infrastructure-as-Code development kit for Azure, built on Pulumi"
 readme = "README.md"
-version = "0.99.1"
+license = "MIT"
+requires-python = ">=3.12,<4.0"
+authors = [{ name = "Orbit Team", email = "admin@orbit.is" }]
+dependencies = [
+    "aiohttp>=3.11,<4.0",
+    "azure-mgmt-authorization>=4.0.0,<5.0.0",
+    "azure-mgmt-network>=31,<34",
+    "cryptography>=46,<52",
+    "jinja2>=3.1.4,<4.0.0",
+    "pulumi>=3.138,<4.0",
+    "pulumi-azure-native>=3.7,<4.0",
+    "pulumi-azuread>=6.0.1,<7.0.0",
+    "pulumi-cloudinit>=1.4.7,<2.0.0",
+    "pulumi-command>=1.0.1,<2.0.0",
+    "pulumi-postgresql>=3.12.0,<4.0.0",
+    "pulumi-random>=4.16,<5.0",
+    "pulumi-std>=2.1.0,<3.0.0",
+    "pulumi-tls>=5.0.1,<6.0.0",
+    "pulumiverse-acme>=0.19,<0.25",
+    "pulumiverse-time>=0.1,<0.2",
+    "pydantic[email]>=2.10,<3.0",
+    "pydantic-settings>=2.4,<3.0",
+    "pyyaml>=6.0,<7.0",
+]
+
+[dependency-groups]
+dev = [
+    "commitizen>=4.0,<5.0",
+    "copier>=9.1.1,<10.0.0",
+    "debugpy>=1.8.6,<2.0.0",
+    "ipykernel>=7.1.0,<8.0.0",
+    "pre-commit>=4.0,<5.0",
+    "pyright>=1.1,<2.0",
+    "pytest>=9.0.1,<10.0.0",
+    "pytest-cov>=7.0.0,<8.0.0",
+    "pytest-sugar>=1.0.0,<2.0.0",
+    "ruff>=0.17,<0.18",
+]
+
+[build-system]
+requires = ["hatchling>=1.26"]
+build-backend = "hatchling.build"
+
+# Every brick under the two namespace roots ships in the wheel, so a new component or
+# base needs no edit here (only in [tool.polylith.bricks], for the Polylith CLI).
+# orbitcloud_graviton stays an implicit (PEP 420) namespace package: neither root has an
+# __init__.py and hatchling adds none.
+[tool.hatch.build.targets.wheel]
+packages = ["bases/orbitcloud_graviton", "components/orbitcloud_graviton"]
+# Both roots carry a py.typed marker; ship one copy.
+exclude = ["bases/orbitcloud_graviton/py.typed"]
+# Editable installs (uv sync) must put both namespace roots on sys.path; hatchling's
+# default picks only one of them.
+dev-mode-dirs = ["bases", "components"]
+
+[tool.hatch.build.targets.sdist]
+only-include = ["bases/orbitcloud_graviton", "components/orbitcloud_graviton"]
 
 [tool.polylith]
 namespace = "orbitcloud_graviton"
@@ -68,39 +77,55 @@ brick_docs_enabled = false
 [tool.polylith.test]
 enabled = false
 
-[tool.poetry.dependencies]
-aiohttp = "^3.11"
-azure-mgmt-authorization = "^4.0.0"
-azure-mgmt-network = ">=31,<34"
-cryptography = ">=46,<51"
-jinja2 = "^3.1.4"
-pulumi = "^3.138"
-pulumi-azure-native = "^3.7"
-pulumi-azuread = "^6.0.1"
-pulumi-cloudinit = "^1.4.7"
-pulumi-command = "^1.0.1"
-pulumi-postgresql = "^3.12.0"
-pulumi-random = "^4.16"
-pulumi-std = "^2.1.0"
-pulumi-tls = "^5.0.1"
-pulumiverse-acme = ">=0.14,<0.18"
-pulumiverse-time = "^0.1"
-pydantic = { extras = ["email"], version = "^2.10" }
-pydantic-settings = "^2.4"
-pyyaml = "^6.0"
-python = ">=3.12,<4.0"
-
-[tool.poetry.group.dev.dependencies]
-commitizen = "^4.0"
-copier = "^9.1.1"
-debugpy = "^1.8.6"
-ipykernel = "^7.1.0"
-pre-commit = "^4.0"
-pyright = "^1.1"
-pytest = "^9.0.1"
-pytest-cov = "^7.0.0"
-pytest-sugar = "^1.0.0"
-ruff = "^0.16"
+# The Polylith CLI (poly info/libs/check/sync) reads a hatch project's bricks only from this
+# table; hatchling ignores it. After adding a brick, run `uvx --from polylith-cli poly sync`.
+# test/bases/orbitcloud_graviton/test_polylith_bricks.py fails while the table is out of date.
+[tool.polylith.bricks]
+"bases/orbitcloud_graviton/acme_ssl" = "orbitcloud_graviton/acme_ssl"
+"bases/orbitcloud_graviton/app_workload" = "orbitcloud_graviton/app_workload"
+"bases/orbitcloud_graviton/app_zone" = "orbitcloud_graviton/app_zone"
+"bases/orbitcloud_graviton/appservice_suite" = "orbitcloud_graviton/appservice_suite"
+"bases/orbitcloud_graviton/azure_environment" = "orbitcloud_graviton/azure_environment"
+"bases/orbitcloud_graviton/azure_tenant" = "orbitcloud_graviton/azure_tenant"
+"bases/orbitcloud_graviton/azuresql" = "orbitcloud_graviton/azuresql"
+"bases/orbitcloud_graviton/datazone" = "orbitcloud_graviton/datazone"
+"bases/orbitcloud_graviton/entra_external_id" = "orbitcloud_graviton/entra_external_id"
+"bases/orbitcloud_graviton/firewall" = "orbitcloud_graviton/firewall"
+"bases/orbitcloud_graviton/hubspoke" = "orbitcloud_graviton/hubspoke"
+"bases/orbitcloud_graviton/landing_zone" = "orbitcloud_graviton/landing_zone"
+"bases/orbitcloud_graviton/oauth_apps" = "orbitcloud_graviton/oauth_apps"
+"bases/orbitcloud_graviton/oracledb" = "orbitcloud_graviton/oracledb"
+"bases/orbitcloud_graviton/workload_identities" = "orbitcloud_graviton/workload_identities"
+"components/orbitcloud_graviton/az_acr" = "orbitcloud_graviton/az_acr"
+"components/orbitcloud_graviton/az_ai" = "orbitcloud_graviton/az_ai"
+"components/orbitcloud_graviton/az_app" = "orbitcloud_graviton/az_app"
+"components/orbitcloud_graviton/az_appconfig" = "orbitcloud_graviton/az_appconfig"
+"components/orbitcloud_graviton/az_appservice" = "orbitcloud_graviton/az_appservice"
+"components/orbitcloud_graviton/az_backup" = "orbitcloud_graviton/az_backup"
+"components/orbitcloud_graviton/az_compute" = "orbitcloud_graviton/az_compute"
+"components/orbitcloud_graviton/az_eventgrid" = "orbitcloud_graviton/az_eventgrid"
+"components/orbitcloud_graviton/az_eventhub" = "orbitcloud_graviton/az_eventhub"
+"components/orbitcloud_graviton/az_fabric" = "orbitcloud_graviton/az_fabric"
+"components/orbitcloud_graviton/az_frontdoor" = "orbitcloud_graviton/az_frontdoor"
+"components/orbitcloud_graviton/az_iam" = "orbitcloud_graviton/az_iam"
+"components/orbitcloud_graviton/az_keyvault" = "orbitcloud_graviton/az_keyvault"
+"components/orbitcloud_graviton/az_lib" = "orbitcloud_graviton/az_lib"
+"components/orbitcloud_graviton/az_logic" = "orbitcloud_graviton/az_logic"
+"components/orbitcloud_graviton/az_monitor" = "orbitcloud_graviton/az_monitor"
+"components/orbitcloud_graviton/az_mysql" = "orbitcloud_graviton/az_mysql"
+"components/orbitcloud_graviton/az_network" = "orbitcloud_graviton/az_network"
+"components/orbitcloud_graviton/az_postgres" = "orbitcloud_graviton/az_postgres"
+"components/orbitcloud_graviton/az_resources" = "orbitcloud_graviton/az_resources"
+"components/orbitcloud_graviton/az_servicebus" = "orbitcloud_graviton/az_servicebus"
+"components/orbitcloud_graviton/az_sql" = "orbitcloud_graviton/az_sql"
+"components/orbitcloud_graviton/az_storage" = "orbitcloud_graviton/az_storage"
+"components/orbitcloud_graviton/cloud_init" = "orbitcloud_graviton/cloud_init"
+"components/orbitcloud_graviton/entra" = "orbitcloud_graviton/entra"
+"components/orbitcloud_graviton/ora_queue" = "orbitcloud_graviton/ora_queue"
+"components/orbitcloud_graviton/pulumi" = "orbitcloud_graviton/pulumi"
+"components/orbitcloud_graviton/pulumi_jinja" = "orbitcloud_graviton/pulumi_jinja"
+"components/orbitcloud_graviton/pulumi_lib" = "orbitcloud_graviton/pulumi_lib"
+"components/orbitcloud_graviton/pulumi_mocks" = "orbitcloud_graviton/pulumi_mocks"
 
 [tool.pyright]
 include = ["bases", "components", "test"]
@@ -184,16 +209,7 @@ known-third-party = [
     "pydantic",
 ]
 
+# Commit message linting only (pre-commit commit-msg hook, `cz commit`). Versions,
+# tags and CHANGELOG.md are managed by Release Please: see release-please-config.json.
 [tool.commitizen]
-bump_message = "bump: $current_version → $new_version"
-changelog_incremental = true
-major_version_zero = true                              # Remove when we hit 1.0.0
 name = "cz_conventional_commits"
-tag_format = "v$version"
-update_changelog_on_bump = true
-version = "0.99.1"
-version_files = ["VERSION", "pyproject.toml:^version"]
-
-[build-system]
-build-backend = "poetry.core.masonry.api"
-requires = ["poetry-core"]

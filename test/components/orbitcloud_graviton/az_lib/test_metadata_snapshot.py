@@ -69,6 +69,12 @@ V1_PREFIX_SNAPSHOT: dict[str, dict[str, Any]] = {
     "pulumi_azure_native.cdn.route": {"prefix": "afdrt"},
     "pulumi_azure_native.cdn.afd_custom_domain": {"prefix": "afdcd"},
     "pulumi_azure_native.cdn.policy": {"prefix": "fdfp", "alphanumeric": True},
+    "pulumi_azure_native.fabric.fabric_capacity": {
+        "prefix": "fc",
+        "alphanumeric": True,
+        "lowercase": True,
+        "max_length": 63,
+    },
     "pulumi_azure_native.web.web_app": {"prefix": "app"},
     "pulumi_azure_native.keyvault.vault": {
         "prefix": "kv",
@@ -708,6 +714,7 @@ V1_NAMING_EXPECTED: dict[str, str] = {
     "pulumi_azure_native.cdn.route": "afdrt-workload-test-neu-01",
     "pulumi_azure_native.cdn.afd_custom_domain": "afdcd-workload-test-neu-01",
     "pulumi_azure_native.cdn.policy": "FdfpWorkloadTestNeu01",
+    "pulumi_azure_native.fabric.fabric_capacity": "fcworkloadtestneu01",
     "pulumi_azure_native.web.web_app": "app-workload-test-neu-01",
     "pulumi_azure_native.keyvault.vault": "KvWorkloadTestNeu01",
     "pulumi_azure_native.storage.storage_account": "stworkloadtestneu01",
@@ -1223,6 +1230,7 @@ def test_cross_system_v1_only_resources() -> None:
         "pulumi_azure_native.cdn.route",
         "pulumi_azure_native.cdn.afd_custom_domain",
         "pulumi_azure_native.cdn.policy",
+        "pulumi_azure_native.fabric.fabric_capacity",
     }
     assert v1_only == expected_v1_only, (
         f"V1-only resources changed.\n"

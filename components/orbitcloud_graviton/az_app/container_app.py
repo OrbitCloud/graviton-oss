@@ -7,6 +7,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from orbitcloud_graviton.az_acr.outputs import AdminUserEnabledRegistryOutput
 from orbitcloud_graviton.az_iam import IamAssignmentConfig, iam_assignment
+from orbitcloud_graviton.az_iam.assignment import role_assignment_name
 from orbitcloud_graviton.az_lib.types import AzureIdRef, DictRef, StrRef
 from orbitcloud_graviton.az_network import DnsZone, DnsZoneConfig
 from orbitcloud_graviton.az_network.dns_zone import DnsZoneStack
@@ -459,19 +460,31 @@ class ContainerApp(pulumi.ComponentResource):
 
     def _azure_permissions(self) -> None:
         if self.config.azure_permissions:
+
+            def app_prefix(name_prefix: str | None) -> str:
+                return f"{name_prefix}-{self.app_name}" if name_prefix else self.app_name
+
+            def name_of(perm: IamAssignmentConfig, name_prefix: str | None) -> str:
+                return role_assignment_name(self.stack, perm.role, app_prefix(name_prefix))
+
+            names = {name_of(perm, perm.name_prefix) for perm in self.config.azure_permissions}
             for perm in self.config.azure_permissions:
+                # Pulumi rejects an alias to a URN another resource has, so skip the earlier
+                # names another assignment of this app has now.
+                previous_names = {name_of(perm, prefix) for prefix in perm.previous_name_prefixes}
+                aliases = [pulumi.Alias(name=name) for name in sorted(previous_names - names)]
                 iam_assignment(
                     stack=self.stack,
                     config=IamAssignmentConfig(
-                        name_prefix=f"{perm.name_prefix}-{self.app_name}"
-                        if perm.name_prefix
-                        else self.app_name,
+                        name_prefix=app_prefix(perm.name_prefix),
                         role=perm.role,
                         scope=perm.scope,
                         description=perm.description,
                     ),
                     principal_id=self.app.identity.principal_id,
-                    opts=pulumi.ResourceOptions(parent=self.app, delete_before_replace=True),
+                    opts=pulumi.ResourceOptions(
+                        parent=self.app, delete_before_replace=True, aliases=aliases or None
+                    ),
                 )
 
     def _outputs(self) -> None:

@@ -1,6 +1,7 @@
 import pulumi
 from pulumi_azure_native import authorization
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
+from pydantic.json_schema import SkipJsonSchema
 
 from orbitcloud_graviton.az_lib.types import AzureIdRef
 from orbitcloud_graviton.pulumi_lib.azure_base import AzureStack
@@ -14,8 +15,22 @@ class IamAssignmentConfig(BaseModel):
     role: str
     scope: AzureIdRef
     description: str | None = None
+    previous_name_prefixes: SkipJsonSchema[list[str | None]] = Field(
+        default_factory=list,
+        description=(
+            "Name prefixes the assignment had before (None: no prefix). ContainerApp aliases "
+            "the names they give, so changing the prefix does not replace the assignment. Set "
+            "by the bases, not in stack config."
+        ),
+    )
 
     model_config = ConfigDict(arbitrary_types_allowed=True, extra="forbid")
+
+
+def role_assignment_name(stack: AzureStack, role: str, name_prefix: str | None = None) -> str:
+    """The Pulumi name of a role assignment: `iam-{name_prefix or workload}-{role}-...`."""
+    workload_name: str = fmt_name([name_prefix or stack.workload_name, role.lower()])
+    return stack.name_for(resource_type=authorization.RoleAssignment, workload_name=workload_name)
 
 
 def iam_assignment(
@@ -27,15 +42,8 @@ def iam_assignment(
 ) -> authorization.RoleAssignment:
     role_definition_id: pulumi.Output[str] = get_role_id_by_name(role_name=config.role)
 
-    if config.name_prefix:
-        workload_name: str = fmt_name([config.name_prefix, config.role.lower()])
-    else:
-        workload_name = fmt_name([stack.workload_name, config.role.lower()])
-
     return authorization.RoleAssignment(
-        resource_name=stack.name_for(
-            resource_type=authorization.RoleAssignment, workload_name=workload_name
-        ),
+        resource_name=role_assignment_name(stack, config.role, config.name_prefix),
         principal_id=principal_id,
         principal_type=principal_type,
         role_definition_id=role_definition_id,

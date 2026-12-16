@@ -1,3 +1,4 @@
+from collections import Counter
 from inspect import cleandoc
 
 import pulumi
@@ -12,6 +13,7 @@ from orbitcloud_graviton.az_app import (
     HttpRouteConfigModel,
     build_http_route_config,
 )
+from orbitcloud_graviton.az_app.container_app import role_assignment_names
 from orbitcloud_graviton.az_app.outputs import ContainerAppEnvOutput
 from orbitcloud_graviton.az_app.secrets import InlineSecret, Secret
 from orbitcloud_graviton.az_appconfig import AppConfiguration, AppConfigurationConfig
@@ -72,26 +74,29 @@ class AppWorkloadConfig(PulumiConfig):
         return m
 
     @model_validator(mode="after")
-    def validate_storage_names(m: "AppWorkloadConfig") -> "AppWorkloadConfig":
+    def validate_storage_names(self) -> "AppWorkloadConfig":
         """Storage endpoint secrets and role assignments must not take the names of secrets
-        and role assignments an app or job defines itself."""
-        workloads = [*(m.apps or []), *(m.jobs or [])]
-        if not m.storage_accounts or not workloads:
-            return m
+        and role assignments an app or job defines itself.
 
-        def role_key(name_prefix: str | None, role: str) -> tuple[str | None, str]:
-            return (fmt_name(name_prefix) if name_prefix else None, fmt_name(role.lower()))
+        Only the legacy account's role assignments can: they are named like an app's own
+        assignment without `name_prefix` (`iam-{app}-{role}-...`). The others are named in the
+        account's namespace (`iam-{account}.{app}-{role}-...`), which no other name has.
+        `deploy()` checks the complete names of all apps and jobs."""
+        workloads = [*(self.apps or []), *(self.jobs or [])]
+        if not self.storage_accounts or not workloads:
+            return self
 
         own_secrets = {secret.key for w in workloads for secret in w.secrets or []}
-        own_roles = {
-            role_key(perm.name_prefix, perm.role)
+        own_unprefixed_roles = {
+            fmt_name(perm.role.lower())
             for w in workloads
             for perm in w.azure_permissions or []
+            if not perm.name_prefix and not perm.name_namespace
         }
         secret_clashes: list[str] = []
         role_clashes: list[str] = []
         for account, naming in zip(
-            m.storage_accounts, plan_storage_naming(m.storage_accounts), strict=True
+            self.storage_accounts, plan_storage_naming(self.storage_accounts), strict=True
         ):
             label = f"storage account {account.name or 'without a name'}"
             secret_clashes += [
@@ -103,7 +108,8 @@ class AppWorkloadConfig(PulumiConfig):
             role_clashes += [
                 f"{role} ({label})"
                 for role in roles
-                if role_key(naming.role_assignment_prefix, role) in own_roles
+                if naming.role_assignment_namespace is None
+                and fmt_name(role.lower()) in own_unprefixed_roles
             ]
 
         if secret_clashes:
@@ -115,9 +121,42 @@ class AppWorkloadConfig(PulumiConfig):
             raise ValueError(
                 "Apps or jobs define azure_permissions whose role assignments get the names of "
                 f"storage role assignments: {', '.join(role_clashes)}. Give those permissions "
-                "another name_prefix."
+                "a name_prefix."
             )
-        return m
+        return self
+
+
+def _role_assignment_names(
+    stack: AzureStack,
+    workloads: list[ContainerAppConfig] | list[ContainerAppJobConfig],
+    shared: list[IamAssignmentConfig],
+) -> list[str]:
+    """The names of the role assignments of every app (or every job): its own
+    `azure_permissions` and the `shared` ones every app and job gets.
+
+    Apps' assignments share a parent type chain, and so do jobs', so within each group no two
+    may have the same name, and no assignment may alias another's name.
+
+    Raises:
+        ValueError: two assignments get the same name.
+    """
+    names = [
+        name
+        for workload in workloads
+        for name in role_assignment_names(
+            stack,
+            workload.model_copy(
+                update={"azure_permissions": [*(workload.azure_permissions or []), *shared]}
+            ),
+        )
+    ]
+    duplicates = sorted(name for name, count in Counter(names).items() if count > 1)
+    if duplicates:
+        raise ValueError(
+            "Role assignments of the apps or jobs get the same name: "
+            f"{', '.join(duplicates)}. Give one of the azure_permissions another name_prefix."
+        )
+    return names
 
 
 def deploy() -> None:
@@ -153,8 +192,8 @@ def deploy() -> None:
                     IamAssignmentConfig(
                         role=role,
                         scope=_st.storage_account.id,
-                        name_prefix=_st.role_assignment_prefix,
-                        previous_name_prefixes=list(_st.previous_role_assignment_prefixes),
+                        name_namespace=_st.role_assignment_namespace,
+                        previous_name_namespaces=list(_st.previous_role_assignment_namespaces),
                     )
                     for role in _st.config.app_permissions.roles()
                 ]
@@ -207,6 +246,9 @@ def deploy() -> None:
     ##########################################
     # Container Apps
     ##########################################
+    app_role_names = _role_assignment_names(stack, config.apps or [], app_perms)
+    job_role_names = _role_assignment_names(stack, config.jobs or [], app_perms)
+
     container_app_resources: list[ContainerApp] = []
     for container_app in config.apps or []:
         if container_app.secrets:
@@ -221,6 +263,7 @@ def deploy() -> None:
                 update={"secrets": app_secrets, "azure_permissions": perms}
             ),
             opts=pulumi.ResourceOptions.merge(opts, pulumi.ResourceOptions(depends_on=app_deps)),
+            sibling_role_assignment_names=app_role_names,
         )
         container_app_resources.append(ca)
 
@@ -239,6 +282,7 @@ def deploy() -> None:
             stack=stack,
             config=job.model_copy(update={"secrets": app_secrets, "azure_permissions": perms}),
             opts=pulumi.ResourceOptions.merge(opts, pulumi.ResourceOptions(depends_on=app_deps)),
+            sibling_role_assignment_names=job_role_names,
         )
 
     ##########################################

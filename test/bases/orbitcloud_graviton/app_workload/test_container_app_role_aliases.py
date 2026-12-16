@@ -1,4 +1,4 @@
-"""`ContainerApp` aliases role assignments to the names of their earlier name prefixes.
+"""`ContainerApp` aliases role assignments to their names in their earlier namespaces.
 
 These tests live with the bases because the `az_app` component tests replace
 `orbitcloud_graviton.az_app` and `az_iam` with stubs in `sys.modules`.
@@ -24,8 +24,8 @@ ROLE = "Storage Blob Data Contributor"
 SCOPE_A = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-a"
 SCOPE_B = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-b"
 UNPREFIXED = "iam-app-api-test-neu-01-storage-blob-data-contributor-test-neu-01"
-ALPHA = "iam-alpha-app-api-test-neu-01-storage-blob-data-contributor-test-neu-01"
-BETA = "iam-beta-app-api-test-neu-01-storage-blob-data-contributor-test-neu-01"
+ALPHA = "iam-alpha.app-api-test-neu-01-storage-blob-data-contributor-test-neu-01"
+BETA = "iam-beta.app-api-test-neu-01-storage-blob-data-contributor-test-neu-01"
 
 
 @pytest.fixture(autouse=True)
@@ -37,7 +37,9 @@ def _role_lookup() -> Iterator[None]:
     set_mocks()
 
 
-def _record(*permissions: IamAssignmentConfig) -> dict[str, tuple[str, ...]]:
+def _record(
+    *permissions: IamAssignmentConfig, siblings: tuple[str, ...] = ()
+) -> dict[str, tuple[str, ...]]:
     def program() -> None:
         ContainerApp(
             stack=AzureStack(
@@ -56,6 +58,7 @@ def _record(*permissions: IamAssignmentConfig) -> dict[str, tuple[str, ...]]:
                     "azure_permissions": list(permissions),
                 }
             ),
+            sibling_role_assignment_names=siblings,
         )
 
     recording: Recording = record(program)
@@ -66,22 +69,22 @@ def _record(*permissions: IamAssignmentConfig) -> dict[str, tuple[str, ...]]:
     }
 
 
-def test_no_previous_prefixes_no_aliases() -> None:
+def test_no_previous_namespaces_no_aliases() -> None:
     assert _record(IamAssignmentConfig(role=ROLE, scope=SCOPE_A)) == {UNPREFIXED: ()}
 
 
-def test_prefixed_assignment_aliases_its_unprefixed_name() -> None:
+def test_assignment_in_a_namespace_aliases_its_name_without_one() -> None:
     assignments = _record(
         IamAssignmentConfig(
-            role=ROLE, scope=SCOPE_A, name_prefix="beta", previous_name_prefixes=[None]
+            role=ROLE, scope=SCOPE_A, name_namespace="beta", previous_name_namespaces=[None]
         )
     )
     assert assignments == {BETA: (UNPREFIXED,)}
 
 
-def test_unprefixed_assignment_aliases_its_prefixed_name() -> None:
+def test_assignment_without_a_namespace_aliases_its_name_in_one() -> None:
     assignments = _record(
-        IamAssignmentConfig(role=ROLE, scope=SCOPE_A, previous_name_prefixes=["alpha"])
+        IamAssignmentConfig(role=ROLE, scope=SCOPE_A, previous_name_namespaces=["alpha"])
     )
     assert assignments == {UNPREFIXED: (ALPHA,)}
 
@@ -90,9 +93,29 @@ def test_no_alias_to_a_name_another_assignment_of_the_app_has() -> None:
     """Pulumi rejects an alias that claims another resource's URN, so the scoped account's
     assignment does not alias the name the legacy account's assignment has."""
     assignments = _record(
-        IamAssignmentConfig(role=ROLE, scope=SCOPE_A, previous_name_prefixes=["alpha"]),
+        IamAssignmentConfig(role=ROLE, scope=SCOPE_A, previous_name_namespaces=["alpha"]),
         IamAssignmentConfig(
-            role=ROLE, scope=SCOPE_B, name_prefix="beta", previous_name_prefixes=[None]
+            role=ROLE, scope=SCOPE_B, name_namespace="beta", previous_name_namespaces=[None]
         ),
     )
     assert assignments == {UNPREFIXED: (ALPHA,), BETA: ()}
+
+
+def test_no_alias_to_a_name_a_sibling_app_has() -> None:
+    """Another app's assignment has the same parent type chain, so an alias to its name
+    would claim it (and grant this app's role to that app's principal)."""
+    assignments = _record(
+        IamAssignmentConfig(
+            role=ROLE, scope=SCOPE_A, name_namespace="beta", previous_name_namespaces=[None]
+        ),
+        siblings=(UNPREFIXED,),
+    )
+    assert assignments == {BETA: ()}
+
+
+def test_sibling_names_that_are_no_alias_change_nothing() -> None:
+    assignments = _record(
+        IamAssignmentConfig(role=ROLE, scope=SCOPE_A, previous_name_namespaces=["alpha"]),
+        siblings=("iam-app-other-test-neu-01-reader-test-neu-01",),
+    )
+    assert assignments == {UNPREFIXED: (ALPHA,)}

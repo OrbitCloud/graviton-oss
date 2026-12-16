@@ -65,14 +65,9 @@ class TestAppWorkloadConfigStorageAccounts:
 
     def test_several_accounts_need_legacy_names(self) -> None:
         """Only the account deployed first may keep `blob-endpoint`, ..., which apps read."""
+        accounts = [StorageAccountConfig(name="alpha"), StorageAccountConfig(name="beta")]
         with pytest.raises(ValidationError, match="Missing on: alpha, beta"):
-            AppWorkloadConfig(
-                storage_accounts=[
-                    StorageAccountConfig(name="alpha"),
-                    StorageAccountConfig(name="beta"),
-                ],
-                apps=[_APP],
-            )
+            AppWorkloadConfig(storage_accounts=accounts, apps=[_APP])
 
 
 class TestAppWorkloadConfigStorageClashes:
@@ -91,17 +86,16 @@ class TestAppWorkloadConfigStorageClashes:
         return {"apps": [_APP.model_copy(update={"azure_permissions": [permission]})]}
 
     def test_app_secret_named_like_a_legacy_endpoint_secret(self) -> None:
+        accounts = [StorageAccountConfig(name="alpha")]
+        workloads = self._with_secret("blob-endpoint")
         with pytest.raises(ValidationError, match="blob-endpoint.*storage account alpha"):
-            AppWorkloadConfig(
-                storage_accounts=[StorageAccountConfig(name="alpha")],
-                **self._with_secret("blob-endpoint"),
-            )
+            AppWorkloadConfig(storage_accounts=accounts, **workloads)
 
     def test_job_secret_named_like_a_scoped_endpoint_secret(self) -> None:
+        accounts = _accounts()
+        workloads = self._with_secret("beta-blob-endpoint", job=True)
         with pytest.raises(ValidationError, match="beta-blob-endpoint.*storage account beta"):
-            AppWorkloadConfig(
-                storage_accounts=_accounts(), **self._with_secret("beta-blob-endpoint", job=True)
-            )
+            AppWorkloadConfig(storage_accounts=accounts, **workloads)
 
     def test_endpoint_secrets_follow_the_sku(self) -> None:
         """A Premium account has no queue endpoint, so `queue-endpoint` is free."""
@@ -112,28 +106,27 @@ class TestAppWorkloadConfigStorageClashes:
         assert config.apps is not None
 
     def test_app_permission_with_the_name_of_a_legacy_role_assignment(self) -> None:
+        accounts = [StorageAccountConfig(name="alpha", app_permissions=_BLOB_CONTRIBUTOR)]
+        workloads = self._with_permission("Storage Blob Data Contributor")
         with pytest.raises(
             ValidationError, match="Storage Blob Data Contributor.*storage account alpha"
         ):
-            AppWorkloadConfig(
-                storage_accounts=[
-                    StorageAccountConfig(name="alpha", app_permissions=_BLOB_CONTRIBUTOR)
-                ],
-                **self._with_permission("Storage Blob Data Contributor"),
-            )
+            AppWorkloadConfig(storage_accounts=accounts, **workloads)
 
-    def test_app_permission_with_the_name_of_a_scoped_role_assignment(self) -> None:
+    def test_app_permission_prefixed_with_a_scoped_account_name_is_valid(self) -> None:
+        """A scoped account's assignments are named `iam-beta.{app}-...`: a dot, not the
+        hyphen of `name_prefix: beta`, joins the account name, so the names differ."""
         accounts = [
             StorageAccountConfig(name="alpha", legacy_names=True),
             StorageAccountConfig(
                 name="beta", legacy_names=False, app_permissions=_BLOB_CONTRIBUTOR
             ),
         ]
-        with pytest.raises(ValidationError, match="storage account beta"):
-            AppWorkloadConfig(
-                storage_accounts=accounts,
-                **self._with_permission("Storage Blob Data Contributor", name_prefix="beta"),
-            )
+        config = AppWorkloadConfig(
+            storage_accounts=accounts,
+            **self._with_permission("Storage Blob Data Contributor", name_prefix="beta"),
+        )
+        assert config.apps is not None
 
     def test_app_permission_with_another_prefix_is_valid(self) -> None:
         config = AppWorkloadConfig(

@@ -23,13 +23,24 @@ def fetch_service_tags(location: str):
     )
     service_tags = client.service_tags.list(location=location)
 
-    if service_tags and service_tags.values:
-        return [tag.name for tag in service_tags.values if hasattr(tag, "name")]  # type: ignore
+    # azure-mgmt-network >= 32 models are mappings: `.values` is dict.values(),
+    # the API's "values" field is exposed as `values_property`.
+    if service_tags and service_tags.values_property:
+        return [tag.name for tag in service_tags.values_property if tag.name]
     else:
         raise RuntimeError("Failed to fetch service tags")
 
 
+# Default/system service tags represent dynamic scopes with no fixed IP
+# prefixes (the VNet address space, the platform load balancer, everything
+# outside the VNet). They are valid in NSG rules but are NOT returned by the
+# serviceTags.list API, so they must be allowed explicitly.
+DEFAULT_SERVICE_TAGS = frozenset({"VirtualNetwork", "AzureLoadBalancer", "Internet"})
+
+
 def is_service_tag(value: str) -> str:
+    if value in DEFAULT_SERVICE_TAGS:
+        return value
     valid_service_tags = fetch_service_tags(location="northeurope")
     if value not in valid_service_tags:
         raise ValueError(f"'{value}' is not a valid service tag")

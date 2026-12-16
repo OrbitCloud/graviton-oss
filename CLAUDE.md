@@ -1,76 +1,38 @@
 # Graviton CDK
 
-Graviton is a **Python Infrastructure-as-Code development kit** for Azure, built on **Pulumi** with a **Polylith** monorepo architecture. It provides modular, composable building blocks for Azure infrastructure.
+Infrastructure-as-Code library for Azure, built on Pulumi with a Polylith monorepo architecture.
 
 ## Architecture
 
-**Polylith monorepo** with namespace `orbitcloud_graviton`:
+- **Monorepo layout**: Polylith pattern
+  - `components/` -- Azure service wrappers (e.g., container_app, postgres, firewall)
+  - `bases/` -- Domain abstractions composed from components
+  - `test/` -- pytest tests mirroring the source tree
+- **Namespace**: `orbitcloud_graviton`
 
-- `components/` — Azure service wrappers (e.g., `az_storage`, `az_postgres`, `az_network`). Each component encapsulates a single Azure resource or tightly coupled set of resources.
-- `bases/` — Domain-level abstractions that compose components (e.g., `landing_zone`, `app_workload`, `azure_environment`).
-- `test/` — Mirrors the `bases/` and `components/` directory structure.
-- `templates/` — Copier templates for scaffolding new components and bases.
+## Build and Test
 
-## Tech Stack
-
-- **Python** 3.12+ (3.13.3 in `.python-version`)
-- **Pulumi** 3.138+ with `pulumi-azure-native`
-- **Pydantic** v2 for configuration and validation
-- **uv** for dependency management, virtualenvs, and Python version management
-
-## Development Commands
+Dependencies are managed with [uv](https://docs.astral.sh/uv/) (`pyproject.toml` + `uv.lock`).
 
 ```bash
-make fmt        # Ruff autofix + format
-make lint       # Ruff check (no fix)
-make test       # pytest with coverage
-make pyright    # Type checking
-make component  # Scaffold a new component
-make base       # Scaffold a new base
+make install  # uv sync: create .venv with all dependencies
+make fmt      # Ruff autofix + format
+make lint     # Ruff check (no fix)
+make test     # pytest with coverage
+make pyright  # Type checking
 ```
 
-Always run `make fmt` before committing. The full validation chain is:
+Run validation before committing: `make fmt && make lint && make test`
 
-```bash
-make fmt && make lint && make test
-```
+## Key Patterns
 
-## Code Standards
+- **Pulumi** for resource provisioning -- components wrap Pulumi resources with opinionated defaults
+- **Pydantic v2** models with `ConfigDict` for configuration and input validation
+- **pytest** with Pulumi mocking via `test/conftest.py` fixtures
+- **Python 3.10+** type hints (union syntax `X | None`, `enum.StrEnum`)
 
-- **Formatter/Linter**: Ruff — line length 100, rules: B, C4, E, F, I, UP, W, ARG001
-- **Type checker**: Pyright in basic mode
-- **Imports**: isort via Ruff. First-party: `orbitcloud_graviton`. Third-party: `pulumi`, `pulumi_azure_native`, `pulumi_azuread`, `pydantic`
-- **Testing**: pytest with `pytest-cov`. Test files: `test.py`, `test_*.py`, `tests.py`
-- **Pre-commit hooks**: commitizen (commit message validation), ruff, pyright, standard file checks
+## Workflow
 
-## Commit Messages
-
-**Conventional Commits** enforced by commitizen:
-
-```
-feat(ComponentName): Add new capability
-fix(ComponentName): Correct behavior description
-refactor(ComponentName): What was restructured
-chore(python-deps): Update packages
-style: Ruff post-update fixes
-```
-
-- `feat:` triggers minor version bump
-- `fix:` triggers patch version bump
-- Scope is typically the component/base class name in PascalCase
-- Version is managed by commitizen — never edit `VERSION` or version in `pyproject.toml` manually
-
-## Patterns
-
-- Azure resource classes wrap Pulumi resources with opinionated defaults
-- Pydantic v2 models with `ConfigDict` for configuration validation
-- Type hints everywhere — use `|` union syntax (Python 3.10+)
-- `enum.StrEnum` for constrained string values
-- Components expose a primary class that takes Pydantic config and creates Pulumi resources
-
-## CI/CD
-
-GitHub Actions pipeline (`.github/workflows/build.yml`):
-1. Run `make lint` and `make test` on all PRs and pushes
-2. Smoke test: build wheel, install in isolated env, verify imports
-3. On main: commitizen creates bump commits, changelog updates, and GitHub releases
+- PR links are automatically surfaced after `git push` via a PostToolUse hook
+- Use `make` targets for all build, lint, and test operations
+- Follow TDD: write a failing test, implement, refactor

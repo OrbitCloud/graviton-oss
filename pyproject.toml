@@ -1,55 +1,61 @@
 [project]
-name = "orbitcloud-graviton"
-version = "0.89.0"
+name = "orbitcloud_graviton"
+version = "0.99.1"
 description = "Python Infrastructure-as-Code development kit for Azure, built on Pulumi"
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.12,<4.0"
 authors = [{ name = "Orbit Team", email = "admin@orbit.is" }]
 dependencies = [
-    "aiohttp>=3.11,<4",
-    "azure-mgmt-authorization>=4,<5",
-    "azure-mgmt-network>=30,<31",
-    "cryptography>=46,<47",
-    "jinja2>=3.1.4,<4",
-    "pulumi>=3.138,<4",
-    "pulumi-azure-native>=3.7,<4",
-    "pulumi-azuread>=6.0.1,<7",
-    "pulumi-cloudinit>=1.4.7,<2",
-    "pulumi-command>=1.0.1,<2",
-    "pulumi-postgresql>=3.12,<4",
-    "pulumi-random>=4.16,<5",
-    "pulumi-std>=2.1,<3",
-    "pulumi-tls>=5.0.1,<6",
-    "pulumiverse-acme>=0.14,<0.15",
+    "aiohttp>=3.11,<4.0",
+    "azure-mgmt-authorization>=4.0.0,<5.0.0",
+    "azure-mgmt-network>=31,<34",
+    "cryptography>=46,<51",
+    "jinja2>=3.1.4,<4.0.0",
+    "pulumi>=3.138,<4.0",
+    "pulumi-azure-native>=3.7,<4.0",
+    "pulumi-azuread>=6.0.1,<7.0.0",
+    "pulumi-cloudinit>=1.4.7,<2.0.0",
+    "pulumi-command>=1.0.1,<2.0.0",
+    "pulumi-postgresql>=3.12.0,<4.0.0",
+    "pulumi-random>=4.16,<5.0",
+    "pulumi-std>=2.1.0,<3.0.0",
+    "pulumi-tls>=5.0.1,<6.0.0",
+    "pulumiverse-acme>=0.14,<0.18",
     "pulumiverse-time>=0.1,<0.2",
-    "pydantic[email]>=2.10,<3",
-    "pydantic-settings>=2.4,<3",
+    "pydantic[email]>=2.10,<3.0",
+    "pydantic-settings>=2.4,<3.0",
+    "pyyaml>=6.0,<7.0",
 ]
 
 [dependency-groups]
 dev = [
-    "commitizen>=4,<5",
-    "copier>=9.1.1,<10",
-    "debugpy>=1.8.6,<2",
-    "ipykernel>=7.1,<8",
-    "pre-commit>=4,<5",
-    "pyright>=1.1,<2",
-    "pytest>=9.0.1,<10",
-    "pytest-cov>=7,<8",
-    "pytest-sugar>=1,<2",
-    "ruff>=0.15,<1",
+    "commitizen>=4.0,<5.0",
+    "copier>=9.1.1,<10.0.0",
+    "debugpy>=1.8.6,<2.0.0",
+    "ipykernel>=7.1.0,<8.0.0",
+    "pre-commit>=4.0,<5.0",
+    "pyright>=1.1,<2.0",
+    "pytest>=9.0.1,<10.0.0",
+    "pytest-cov>=7.0.0,<8.0.0",
+    "pytest-sugar>=1.0.0,<2.0.0",
+    "ruff>=0.16,<0.17",
 ]
 
 [build-system]
-requires = ["hatchling"]
+requires = ["hatchling>=1.26"]
 build-backend = "hatchling.build"
 
+# Every brick under the two namespace roots ships in the wheel, so a new component or
+# base needs no edit here. orbitcloud_graviton stays an implicit (PEP 420) namespace
+# package: neither root has an __init__.py and hatchling adds none.
 [tool.hatch.build.targets.wheel]
-packages = [
-    "bases/orbitcloud_graviton",
-    "components/orbitcloud_graviton",
-]
+packages = ["bases/orbitcloud_graviton", "components/orbitcloud_graviton"]
+# Both roots carry a py.typed marker; ship one copy.
+exclude = ["bases/orbitcloud_graviton/py.typed"]
+
+[tool.hatch.build.targets.sdist]
+only-include = ["bases/orbitcloud_graviton", "components/orbitcloud_graviton"]
 
 [tool.polylith]
 namespace = "orbitcloud_graviton"
@@ -156,5 +162,5 @@ major_version_zero = true                              # Remove when we hit 1.0.
 name = "cz_conventional_commits"
 tag_format = "v$version"
 update_changelog_on_bump = true
-version_provider = "pep621"
 version_files = ["VERSION"]
+version_provider = "uv"

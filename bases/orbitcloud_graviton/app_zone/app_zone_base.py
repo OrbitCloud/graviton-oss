@@ -14,7 +14,7 @@ from orbitcloud_graviton.az_monitor import (
     log_workspace,
 )
 from orbitcloud_graviton.az_servicebus import ServiceBus, ServiceBusNamespaceConfig
-from orbitcloud_graviton.az_storage import UniqueStorageAccountConfigs, storage_account
+from orbitcloud_graviton.az_storage import UniqueStorageAccountConfigs, create_storage_accounts
 from orbitcloud_graviton.entra.entra_app import (
     EntraApp,
     EntraAppAuthentication,
@@ -137,16 +137,16 @@ def deploy() -> None:
     ##########################################
     # Storage Account
     ##########################################
-    storage_accounts = config.storage_accounts or []
-    for st in storage_accounts:
-        storage_account.StorageAccount(
-            stack=stack,
-            config=st.model_copy(
+    create_storage_accounts(
+        stack=stack,
+        configs=[
+            st.model_copy(
                 update={"log_workspace_id": logs.id},
-            ),
-            opts=pulumi.ResourceOptions(parent=stack.resource_group),
-            legacy_alias=len(storage_accounts) == 1,
-        )
+            )
+            for st in config.storage_accounts or []
+        ],
+        opts=pulumi.ResourceOptions(parent=stack.resource_group),
+    )
 
     ##########################################
     # Entra Apps for VCS credentials

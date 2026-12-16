@@ -160,6 +160,33 @@ class TestContainerAppEnvConfigStorage:
         assert config.storage is not None
         assert len(config.storage) == 1
 
+    def test_two_managed_storages_with_file_shares_rejected(self) -> None:
+        """Each storage account with file shares creates `FileServiceProperties` named after
+        the workload, so a second one has the same URN and the deployment fails."""
+        with pytest.raises(
+            ValidationError, match="Only one managed storage may define file shares"
+        ):
+            ContainerAppEnvConfig(
+                storage=[
+                    ManagedStorage(
+                        name="data", file_shares=[ManagedStorageFileShare(name="share1")]
+                    ),
+                    ManagedStorage(
+                        name="logs", file_shares=[ManagedStorageFileShare(name="logshare")]
+                    ),
+                ]
+            )
+
+    def test_one_managed_storage_with_file_shares_next_to_empty_ones_is_valid(self) -> None:
+        config = ContainerAppEnvConfig(
+            storage=[
+                ManagedStorage(name="data", file_shares=[ManagedStorageFileShare(name="share1")]),
+                ManagedStorage(name="logs", file_shares=[]),
+            ]
+        )
+        assert config.storage is not None
+        assert len(config.storage) == 2
+
     def test_tags_defaults_to_none(self) -> None:
         config = ContainerAppEnvConfig()
         assert config.tags is None
@@ -352,7 +379,8 @@ def test_environment_storages_access_modes(stack: AzureStack) -> None:
 
 @pulumi.runtime.test
 def test_multiple_managed_storages(stack: AzureStack) -> None:
-    """Multiple ManagedStorage entries create multiple storage accounts and environment storages."""
+    """Multiple ManagedStorage entries create one storage account each, and an environment
+    storage per file share. Only one of them may define file shares."""
     config = ContainerAppEnvConfig(
         storage=[
             ManagedStorage(
@@ -361,7 +389,7 @@ def test_multiple_managed_storages(stack: AzureStack) -> None:
             ),
             ManagedStorage(
                 name="logs",
-                file_shares=[ManagedStorageFileShare(name="logshare")],
+                file_shares=[],
             ),
         ]
     )
@@ -369,7 +397,7 @@ def test_multiple_managed_storages(stack: AzureStack) -> None:
     assert cae.storage_accounts is not None
     assert len(cae.storage_accounts) == 2
     assert cae.environment_storages is not None
-    assert len(cae.environment_storages) == 2
+    assert len(cae.environment_storages) == 1
 
 
 @pulumi.runtime.test
@@ -401,7 +429,7 @@ def test_multiple_managed_storages_get_distinct_unaliased_components(
     since Pulumi rejects two resources aliasing the same URN."""
     config = ContainerAppEnvConfig(
         storage=[
-            ManagedStorage(name="data", file_shares=[]),
+            ManagedStorage(name="data", file_shares=[ManagedStorageFileShare(name="s1")]),
             ManagedStorage(name="logs", file_shares=[]),
         ]
     )

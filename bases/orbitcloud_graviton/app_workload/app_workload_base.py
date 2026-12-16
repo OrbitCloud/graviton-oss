@@ -16,7 +16,7 @@ from orbitcloud_graviton.az_app.outputs import ContainerAppEnvOutput
 from orbitcloud_graviton.az_app.secrets import InlineSecret, Secret
 from orbitcloud_graviton.az_appconfig import AppConfiguration, AppConfigurationConfig
 from orbitcloud_graviton.az_iam import IamAssignmentConfig
-from orbitcloud_graviton.az_storage import StorageAccount, UniqueStorageAccountConfigs
+from orbitcloud_graviton.az_storage import UniqueStorageAccountConfigs, create_storage_accounts
 from orbitcloud_graviton.entra import EntraApp, EntraAppConfig
 from orbitcloud_graviton.pulumi_lib import (
     AzureStack,
@@ -65,6 +65,22 @@ class AppWorkloadConfig(PulumiConfig):
                 raise ValueError("HTTP route config names must be unique.")
         return m
 
+    @model_validator(mode="after")
+    def validate_storage_accounts(m: "AppWorkloadConfig") -> "AppWorkloadConfig":
+        # Endpoint secrets and role assignments are not named per storage account yet
+        if m.storage_accounts and len(m.storage_accounts) > 1 and (m.apps or m.jobs):
+            raise ValueError(
+                cleandoc(
+                    doc="""
+                    Only one storage account is supported when apps or jobs are defined.
+                    Every account adds the same endpoint secrets (blob-endpoint, ...) to each
+                    app and job, and accounts granting the same app_permissions role create
+                    role assignments with the same name.
+                    """
+                )
+            )
+        return m
+
 
 def deploy() -> None:
     generate_stack_schema(model=AppWorkloadConfig, output_file=".stack_schema.json")
@@ -83,14 +99,12 @@ def deploy() -> None:
     ##########################################
     # Storage Accounts
     ##########################################
-    storage_accounts = config.storage_accounts or []
-    for st in storage_accounts:
-        _st = StorageAccount(
-            stack=stack.model_copy(update={"exports_prefix": st.name}),
-            config=st,
-            opts=opts,
-            legacy_alias=len(storage_accounts) == 1,
-        )
+    for _st in create_storage_accounts(
+        stack=stack,
+        configs=config.storage_accounts or [],
+        opts=opts,
+        stack_for=lambda st: stack.model_copy(update={"exports_prefix": st.name}),
+    ):
         app_secrets.extend(
             [
                 InlineSecret(key=key, value=val)
@@ -98,14 +112,14 @@ def deploy() -> None:
             ]
         )
 
-        if st.app_permissions:
+        if _st.config.app_permissions:
             app_perms.extend(
                 [
                     IamAssignmentConfig(
                         role=role,
                         scope=_st.storage_account.id,
                     )
-                    for role in st.app_permissions.roles()
+                    for role in _st.config.app_permissions.roles()
                 ]
             )
 

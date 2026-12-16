@@ -3,6 +3,7 @@ from .storage_account import (
     StorageAccountConfig,
     StorageAccountFileShareConfig,
     UniqueStorageAccountConfigs,
+    create_storage_accounts,
 )
 
 __all__ = [
@@ -10,4 +11,5 @@ __all__ = [
     "StorageAccountConfig",
     "StorageAccountFileShareConfig",
     "UniqueStorageAccountConfigs",
+    "create_storage_accounts",
 ]

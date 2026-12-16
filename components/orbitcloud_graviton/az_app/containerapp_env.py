@@ -18,6 +18,7 @@ from orbitcloud_graviton.az_storage import (
     StorageAccount,
     StorageAccountConfig,
     StorageAccountFileShareConfig,
+    create_storage_accounts,
 )
 from orbitcloud_graviton.pulumi_lib import AzureStack, DomainName, fmt_name
 
@@ -93,6 +94,18 @@ class ContainerAppEnvConfig(BaseModel):
         if m.zone_redundant and not m.subnet_id:
             raise ValueError(
                 "subnet_id config required for Zone Redundancy. Please provide a subnet."
+            )
+        return m
+
+    @model_validator(mode="after")
+    def one_storage_with_file_shares(m: "ContainerAppEnvConfig") -> "ContainerAppEnvConfig":
+        # A storage account with file shares creates FileServiceProperties named after the
+        # workload, not the account, so a second one gets the same Pulumi URN.
+        with_shares = [managed.name for managed in m.storage or [] if managed.file_shares]
+        if len(with_shares) > 1:
+            raise ValueError(
+                f"Only one managed storage may define file shares, got {with_shares}: their "
+                "storage accounts would create FileServiceProperties with the same name."
             )
         return m
 
@@ -278,50 +291,46 @@ class ContainerAppEnv(pulumi.ComponentResource):
         if not self.config.storage:
             return None
 
-        accounts: list[StorageAccount] = []
-        for managed in self.config.storage:
-            # Combine CAE subnet with any additional storage subnets, deduplicating
-            subnets: list[AzureIdRef] | None = None
-            if self.config.subnet_id or managed.allowed_private_subnets:
-                seen: set[str] = set()
-                subnets = []
-                for sid in [
-                    *(([self.config.subnet_id]) if self.config.subnet_id else []),
-                    *(managed.allowed_private_subnets or []),
-                ]:
-                    if isinstance(sid, str):
-                        if sid not in seen:
-                            seen.add(sid)
-                            subnets.append(sid)
-                    else:
-                        subnets.append(sid)  # Output[str] can't be deduped at plan time
+        return create_storage_accounts(
+            stack=self.stack,
+            configs=[self._storage_account_config(managed) for managed in self.config.storage],
+            opts=pulumi.ResourceOptions(parent=self.environment),
+        )
 
-            # Sanitize: lowercase, strip non-alphanumeric characters for valid Azure storage account names
-            sanitized_name = "".join(c for c in managed.name if c.isalnum()).lower()
-            sa_name = f"stcae{sanitized_name[:8]}{self.stack.env}001"
+    def _storage_account_config(self, managed: ManagedStorage) -> StorageAccountConfig:
+        # Combine CAE subnet with any additional storage subnets, deduplicating
+        subnets: list[AzureIdRef] | None = None
+        if self.config.subnet_id or managed.allowed_private_subnets:
+            seen: set[str] = set()
+            subnets = []
+            for sid in [
+                *(([self.config.subnet_id]) if self.config.subnet_id else []),
+                *(managed.allowed_private_subnets or []),
+            ]:
+                if isinstance(sid, str):
+                    if sid not in seen:
+                        seen.add(sid)
+                        subnets.append(sid)
+                else:
+                    subnets.append(sid)  # Output[str] can't be deduped at plan time
 
-            sa = StorageAccount(
-                stack=self.stack,
-                config=StorageAccountConfig(
-                    name=sa_name,
-                    kind=storage.Kind.STORAGE_V2,
-                    sku=managed.sku,
-                    hierarchical_namespace=True,
-                    allow_shared_key_access=True,
-                    public_network_access=storage.PublicNetworkAccess.ENABLED,
-                    allowed_private_subnets=subnets,
-                    file_shares=[
-                        StorageAccountFileShareConfig(name=share.name)
-                        for share in managed.file_shares
-                    ],
-                    exports_prefix=f"cae_storage_{managed.name}",
-                ),
-                opts=pulumi.ResourceOptions(parent=self.environment),
-                legacy_alias=len(self.config.storage) == 1,
-            )
-            accounts.append(sa)
+        # Sanitize: lowercase, strip non-alphanumeric characters for valid Azure storage account names
+        sanitized_name = "".join(c for c in managed.name if c.isalnum()).lower()
+        sa_name = f"stcae{sanitized_name[:8]}{self.stack.env}001"
 
-        return accounts
+        return StorageAccountConfig(
+            name=sa_name,
+            kind=storage.Kind.STORAGE_V2,
+            sku=managed.sku,
+            hierarchical_namespace=True,
+            allow_shared_key_access=True,
+            public_network_access=storage.PublicNetworkAccess.ENABLED,
+            allowed_private_subnets=subnets,
+            file_shares=[
+                StorageAccountFileShareConfig(name=share.name) for share in managed.file_shares
+            ],
+            exports_prefix=f"cae_storage_{managed.name}",
+        )
 
     def _environment_storage(self) -> list[app.ManagedEnvironmentsStorage] | None:
         if not self.config.storage or not self.storage_accounts:

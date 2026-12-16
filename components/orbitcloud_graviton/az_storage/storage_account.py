@@ -1,4 +1,5 @@
 from collections import Counter
+from collections.abc import Callable, Sequence
 from ipaddress import IPv4Address
 from typing import Annotated, Any, Literal
 
@@ -516,3 +517,33 @@ class StorageAccount(pulumi.ComponentResource):
             },
             prefix=self.config.exports_prefix,
         )
+
+
+def create_storage_accounts(
+    stack: AzureStack,
+    configs: Sequence[StorageAccountConfig],
+    opts: pulumi.ResourceOptions | None = None,
+    *,
+    stack_for: Callable[[StorageAccountConfig], AzureStack] | None = None,
+) -> list[StorageAccount]:
+    """Create one `StorageAccount` per config under the same parent.
+
+    A lone account aliases the legacy component name `st-{workload_name}`, so a stack deployed
+    with one account keeps its state. Several accounts claim no alias: Pulumi fails an update
+    in which two resources claim the same existing alias, which is the update that adds a
+    second account.
+
+    Args:
+        stack_for: Returns the stack for an account, e.g. to give each one its own
+            `exports_prefix`. Defaults to `stack`.
+    """
+    legacy_alias = len(configs) == 1
+    return [
+        StorageAccount(
+            stack=stack_for(config) if stack_for else stack,
+            config=config,
+            opts=opts,
+            legacy_alias=legacy_alias,
+        )
+        for config in configs
+    ]

@@ -14,6 +14,7 @@ from orbitcloud_graviton.az_storage import (  # noqa: E402
     StorageAccountConfig,
     StorageAccountFileShareConfig,
     UniqueStorageAccountConfigs,
+    create_storage_accounts,
 )
 from orbitcloud_graviton.pulumi_lib import AzureStack  # noqa: E402
 
@@ -218,3 +219,64 @@ class TestStorageAccountResourceNames:
             sa.storage_container[0].urn,
             sa.storage_shares["share"].urn,
         ).apply(check)
+
+
+# ---------------------------------------------------------------------------
+# create_storage_accounts
+# ---------------------------------------------------------------------------
+
+
+class TestCreateStorageAccounts:
+    """The bases and `ContainerAppEnv` create their accounts here, so the alias rule lives in
+    one place: a lone account keeps its old component's state, several claim no alias."""
+
+    def test_no_configs_creates_nothing(self, stack: AzureStack) -> None:
+        assert create_storage_accounts(stack=stack, configs=[]) == []
+
+    @pulumi.runtime.test
+    def test_single_account_aliases_previous_component_name(
+        self, stack: AzureStack
+    ) -> pulumi.Output[None]:
+        (sa,) = create_storage_accounts(stack=stack, configs=[StorageAccountConfig(name="alpha")])
+
+        def check(args: list) -> None:
+            urn, aliases = args
+            assert urn.endswith(f"{COMPONENT_TYPE}::st-alpha"), urn
+            assert len(aliases) == 1, aliases
+            assert aliases[0].endswith(f"{COMPONENT_TYPE}::st-workload"), aliases[0]
+
+        return pulumi.Output.all(sa.urn, _resolve_aliases(sa)).apply(check)
+
+    @pulumi.runtime.test
+    def test_several_accounts_get_distinct_unaliased_components(
+        self, stack: AzureStack
+    ) -> pulumi.Output[None]:
+        """Pulumi fails an update when two resources claim the same existing alias, so adding
+        a second account to a stack must not alias any of them."""
+        parent = pulumi.ComponentResource("test:index:Parent", "parent")
+        accounts = create_storage_accounts(
+            stack=stack,
+            configs=[StorageAccountConfig(name="alpha"), StorageAccountConfig()],
+            opts=pulumi.ResourceOptions(parent=parent),
+        )
+
+        def check(args: list) -> None:
+            urns, aliases = args
+            assert urns[0].endswith(f"test:index:Parent${COMPONENT_TYPE}::st-alpha"), urns[0]
+            assert urns[1].endswith(f"test:index:Parent${COMPONENT_TYPE}::st-workload"), urns[1]
+            assert aliases == [[], []], aliases
+
+        return pulumi.Output.all(
+            pulumi.Output.all(*(sa.urn for sa in accounts)),
+            pulumi.Output.all(*(_resolve_aliases(sa) for sa in accounts)),
+        ).apply(check)
+
+    @pulumi.runtime.test
+    def test_stack_for_picks_each_accounts_stack(self, stack: AzureStack) -> None:
+        accounts = create_storage_accounts(
+            stack=stack,
+            configs=[StorageAccountConfig(name="alpha"), StorageAccountConfig(name="beta")],
+            stack_for=lambda config: stack.model_copy(update={"exports_prefix": config.name}),
+        )
+
+        assert [sa.stack.exports_prefix for sa in accounts] == ["alpha", "beta"]

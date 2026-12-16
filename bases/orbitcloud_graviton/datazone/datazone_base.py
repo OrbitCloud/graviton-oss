@@ -9,7 +9,7 @@ from orbitcloud_graviton.az_sql import (
     SqlServer,
     SqlServerConfig,
 )
-from orbitcloud_graviton.az_storage import StorageAccount, UniqueStorageAccountConfigs
+from orbitcloud_graviton.az_storage import UniqueStorageAccountConfigs, create_storage_accounts
 from orbitcloud_graviton.pulumi_lib import (
     AzureStack,
     PulumiConfig,
@@ -98,13 +98,13 @@ def deploy() -> None:
     ##########################################
     # Storage Accounts
     ##########################################
-    storage_accounts = config.storage_accounts or []
-    for st in storage_accounts:
-        st_config = (
+    create_storage_accounts(
+        stack=stack,
+        configs=[
             st.model_copy(update={"log_workspace_id": config.log_workspace_id})
             if config.log_workspace_id
             else st
-        )
-        StorageAccount(
-            stack=stack, config=st_config, opts=opts, legacy_alias=len(storage_accounts) == 1
-        )
+            for st in config.storage_accounts or []
+        ],
+        opts=opts,
+    )

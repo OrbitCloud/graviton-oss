@@ -7,6 +7,7 @@ import pulumi
 from pulumi_azure_native import fabric
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from orbitcloud_graviton.az_lib import resource_namer
 from orbitcloud_graviton.pulumi_lib import AzureStack
 
 # Azure's rule for Microsoft.Fabric/capacities names: 3-63 lowercase letters and
@@ -34,7 +35,9 @@ class FabricCapacitySku(StrEnum):
 
 class FabricCapacityConfig(BaseModel):
     # Workload part of the generated name. Hyphens are dropped, because Azure
-    # does not allow them in capacity names.
+    # does not allow them in capacity names; so are separators in the stack's
+    # workload name and env. Envs that differ only by separators ("dev-1",
+    # "dev1") therefore get the same capacity name for the same workload.
     name: str | None = Field(default=None, pattern=r"^[A-Za-z0-9]+(-[A-Za-z0-9]+)*$")
     sku: FabricCapacitySku = FabricCapacitySku.F2
 
@@ -98,9 +101,18 @@ class FabricCapacity(pulumi.ComponentResource):
         return self.capacity.id
 
     def _capacity_name(self) -> str:
-        return self.stack.name_for(
+        # resource_namer drops hyphens from the workload by title-casing each word
+        # (which is also how "ß" becomes "ss"), but passes the env through as is.
+        # Turn the workload's other separators into hyphens so they go the same
+        # way, and drop the env's. A name without separators goes through exactly
+        # what stack.name_for did, so names that were valid before don't change.
+        # The region segment stays the stack's, also with a location override.
+        workload_name = re.sub(r"[\s._/:]", "-", self.config.name or self.stack.workload_name)
+        return resource_namer(
             resource_type=fabric.FabricCapacity,
-            workload_name=self.config.name or self.stack.workload_name,
+            workload_name=workload_name,
+            env=re.sub(r"[\s\-._/:]", "", self.stack.env),
+            location=self.stack.location,
         )
 
     def _validate(self) -> None:

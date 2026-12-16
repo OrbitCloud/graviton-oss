@@ -55,14 +55,14 @@ def _acme_mocks() -> None:
     pulumi.runtime.set_mocks(AcmeMocks(), project="mock-project", preview=False)
 
 
-def _make_component() -> AcmeSsl:
+def _make_component(skip_exports: bool = True) -> AcmeSsl:
     stack = AzureStack(
         subscription_id=UUID("00000000-0000-0000-0000-000000000000"),
         tenant_id=UUID("00000000-0000-0000-0000-000000000000"),
         location="northeurope",
         workload_name="testworkload",
         env="test",
-        skip_exports=True,
+        skip_exports=skip_exports,
     )
     config = AcmeSslConfig.model_validate(
         {"dns_zone_name": "example.com", "acme_account_email": "ops@example.com"}
@@ -80,3 +80,23 @@ def test_certificate_key_type_is_accepted_by_the_acme_provider() -> None:
         assert key_type == "RSA2048"
 
     return component.certificate.key_type.apply(check)  # type: ignore[return-value]
+
+
+@pulumi.runtime.test
+def test_azure_x509_export_is_the_certificate_followed_by_a_pkcs8_key(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    exports: dict[str, Any] = {}
+    monkeypatch.setattr(pulumi, "export", lambda name, value: exports.__setitem__(name, value))
+    _make_component(skip_exports=False)
+
+    def check(pem: str) -> None:
+        cert = "-----BEGIN CERTIFICATE-----\n"
+        assert pem.startswith(cert + "-----BEGIN PRIVATE KEY-----\n")
+        key = serialization.load_pem_private_key(pem.removeprefix(cert).encode(), password=None)
+        original = serialization.load_pem_private_key(_KEY_PEM.encode(), password=None)
+        assert isinstance(key, rsa.RSAPrivateKey)
+        assert isinstance(original, rsa.RSAPrivateKey)
+        assert key.private_numbers() == original.private_numbers()
+
+    return exports["certificate"]["pem"]["azure_x509_pkcs8"].apply(check)

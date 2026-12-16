@@ -1,5 +1,6 @@
 """Tests for the Service Bus component."""
 
+from ipaddress import IPv4Network
 from uuid import UUID
 
 import pulumi
@@ -25,6 +26,12 @@ def _make_stack() -> AzureStack:
         env="test",
         skip_exports=True,
     )
+
+
+def test_allowed_public_ips_accept_network_instances() -> None:
+    config = ServiceBusNamespaceConfig(allowed_public_ips=[IPv4Network("8.8.8.0/24")])
+
+    assert config.allowed_public_ips == [IPv4Network("8.8.8.0/24")]
 
 
 def test_no_ip_filter_rules_without_allowed_public_ips() -> None:

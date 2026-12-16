@@ -44,7 +44,7 @@
       "Bash(git push origin HEAD)",
 
       "Bash(make *)",
-      "Bash(poetry run *)",
+      "Bash(uv run *)",
       "Bash(python -m pytest *)",
 
       "Bash(gh pr view *)",

@@ -134,7 +134,7 @@ def test_capacity_name_longer_than_63_characters_is_rejected() -> None:
 
 
 def test_capacity_name_with_invalid_stack_env_is_rejected() -> None:
-    stack = _make_stack(env="dev_1")
+    stack = _make_stack(env="dev+1")
 
     with pytest.raises(ValueError, match="lowercase letters and digits"):
         FabricCapacity(stack=stack, config=_config())
@@ -160,6 +160,38 @@ def test_capacity_name_follows_naming_convention() -> None:
 @pulumi.runtime.test
 def test_capacity_name_drops_hyphens_from_config_name() -> None:
     component = FabricCapacity(stack=_make_stack(), config=_config(name="sales-analytics"))
+
+    assert component.capacity._name == "fcsalesanalyticstestneu01"
+
+
+@pytest.mark.parametrize("env", ["dev-1", "dev_1", "dev.1"])
+@pulumi.runtime.test
+def test_capacity_name_drops_separators_from_stack_env(env: str) -> None:
+    component = FabricCapacity(stack=_make_stack(env=env), config=_config())
+
+    assert component.capacity._name == "fctestworkloaddev1neu01"
+
+
+# Workloads whose names were valid before separators were dropped: title-casing in
+# resource_namer turns "ß" into "ss", "ı" into "i", "ſ" into "s" and "ﬁ" into "fi".
+@pytest.mark.parametrize(
+    "workload_name", ["sales-ß", "data-ı", "log-ſ", "app-ﬁle", "sales-analytics", "SalesTeam"]
+)
+@pulumi.runtime.test
+def test_capacity_name_is_unchanged_for_names_that_were_valid(workload_name: str) -> None:
+    stack = _make_stack(workload_name=workload_name, env="dev")
+    previous_name = stack.name_for(resource_type=fabric.FabricCapacity)
+
+    component = FabricCapacity(stack=stack, config=_config())
+
+    assert component.capacity._name == previous_name
+
+
+@pulumi.runtime.test
+def test_capacity_name_drops_separators_from_stack_workload_name() -> None:
+    stack = _make_stack(workload_name="sales_analytics")
+
+    component = FabricCapacity(stack=stack, config=_config())
 
     assert component.capacity._name == "fcsalesanalyticstestneu01"
 
@@ -219,6 +251,19 @@ def test_location_override_keeps_stack_region_in_name() -> None:
     component = FabricCapacity(stack=_make_stack(), config=_config(location="westeurope"))
 
     assert component.capacity._name == "fctestworkloadtestneu01"
+
+
+@pulumi.runtime.test
+def test_location_override_accepts_regions_az_lib_has_no_abbreviation_for() -> None:
+    # Fabric isn't offered everywhere, so the override must not be limited to
+    # the regions in az_lib's regions.yaml.
+    component = FabricCapacity(stack=_make_stack(), config=_config(location="uksouth"))
+
+    def check(location: str) -> None:
+        assert location == "uksouth"
+        assert component.capacity._name == "fctestworkloadtestneu01"
+
+    return component.capacity.location.apply(check)  # type: ignore[return-value]
 
 
 @pulumi.runtime.test

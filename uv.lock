@@ -1621,7 +1621,6 @@ dependencies = [
     { name = "pulumi-azuread" },
     { name = "pulumi-cloudinit" },
     { name = "pulumi-command" },
-    { name = "pulumi-postgresql" },
     { name = "pulumi-random" },
     { name = "pulumi-std" },
     { name = "pulumi-tls" },
@@ -1658,14 +1657,13 @@ requires-dist = [
     { name = "pulumi-azuread", specifier = ">=6.0.1,<7.0.0" },
     { name = "pulumi-cloudinit", specifier = ">=1.4.7,<2.0.0" },
     { name = "pulumi-command", specifier = ">=1.0.1,<2.0.0" },
-    { name = "pulumi-postgresql", specifier = ">=3.12.0,<4.0.0" },
     { name = "pulumi-random", specifier = ">=4.16,<5.0" },
     { name = "pulumi-std", specifier = ">=2.1.0,<3.0.0" },
     { name = "pulumi-tls", specifier = ">=5.0.1,<6.0.0" },
     { name = "pulumiverse-acme", specifier = ">=0.19,<0.25" },
     { name = "pulumiverse-time", specifier = ">=0.1,<0.2" },
-    { name = "pydantic", extras = ["email"], specifier = ">=2.10,<3.0" },
-    { name = "pydantic-settings", specifier = ">=2.4,<3.0" },
+    { name = "pydantic", extras = ["email"], specifier = ">=2.11,<3.0" },
+    { name = "pydantic-settings", specifier = ">=2.13,<3.0" },
     { name = "pyyaml", specifier = ">=6.0,<7.0" },
 ]
 
@@ -2028,20 +2026,6 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/eb/6d/68fc0968d107c1744a33078432cf402a153f2c3fd7b6d87fd14bdff58c14/pulumi_command-1.3.0.tar.gz", hash = "sha256:53c639da07c55e82ea033e1cd4ed0f8ba93cc88f690cccabb7a4407e8755d7e9", size = 32862, upload-time = "2026-10-29T12:20:41.216Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/01/2c/25be56f15358b72e86f5415d3a63a5d53956b41382078c196fca2264764f/pulumi_command-1.3.0-py3-none-any.whl", hash = "sha256:7cd2d4c26bcdbde6ba324321aa7b07081cbf2a01fb80e5dab0e986ee3089c21e", size = 36663, upload-time = "2026-10-29T12:20:40.139Z" },
-]
-
-[[package]]
-name = "pulumi-postgresql"
-version = "3.18.3"
-source = { registry = "https://pypi.org/simple" }
-dependencies = [
-    { name = "packaging" },
-    { name = "pulumi" },
-    { name = "semver" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/ee/7a/1b1550b08a003113b8b7e6ca8290543031789950c826f87178deb2894367/pulumi_postgresql-3.18.3.tar.gz", hash = "sha256:5e4c4953feb9cd6fb1c195126f732a9c1761e55eb1f9d2893e4847aff85df9fb", size = 51251, upload-time = "2026-11-02T12:15:27.649Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/9d/0d/e13e23a7bd06d5285db3d375f30276da7961b887457dba7e6718cc71fc0e/pulumi_postgresql-3.18.3-py3-none-any.whl", hash = "sha256:ff238eba95b27c762040acc598dd84fa196bb2d71a7bc0550a62a18ea10bf79a", size = 76832, upload-time = "2026-11-02T12:15:26.203Z" },
 ]
 
 [[package]]

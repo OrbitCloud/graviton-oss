@@ -16,14 +16,70 @@ config:
 
 `name` is the Azure storage account name: 3-24 lowercase letters and digits, unique across Azure. It also names the account's Pulumi resources: the component is `st-{name}`. If you omit `name`, Azure Native generates the account name and the component is `st-{workload_name}`.
 
-Several storage accounts can share a stack in `app_zone` and `datazone`, and in an `app_workload` without apps or jobs (`storage_accounts`). Their names must be unique, and at most one may omit `name`. Child resources are not yet named per account, so the accounts must not both define file shares (each one creates `FileServiceProperties` named after the workload), or reuse a container, table, queue, file share or SFTP user name.
+Several storage accounts can share a parent: `storage_accounts` in `app_zone`, `datazone` and `app_workload`, and `containerapp_env.storage` (managed storages). Their names must be unique, and at most one account may omit `name`.
 
-These setups are not supported yet and are rejected when the config is loaded:
+### Legacy and scoped names
 
-- `app_workload` with more than one storage account when apps or jobs are defined. Every account adds the same endpoint secrets (`blob-endpoint`, ...) to each app and job, and two accounts that grant the same `app_permissions` role create role assignments with the same name.
-- `ContainerAppEnv` with more than one managed storage that defines file shares, because of the `FileServiceProperties` name above.
+The resources inside an account (file service properties, blob containers, tables, queues, file shares, SFTP users) have one of two kinds of names:
 
-Earlier versions named every component `st-{workload_name}`. Create accounts that share a parent with `create_storage_accounts(stack, configs, opts)`: when it creates a single account, a named account aliases that old name, so existing stacks upgrade without changes. For several accounts it sets no alias, because Pulumi allows only one resource to claim an alias. When you create `StorageAccount` directly, `legacy_alias=True` (the default) adds the alias; pass `legacy_alias=False` when several accounts share a parent.
+| Resource | Legacy name | Scoped name (`name: alpha`) |
+|---|---|---|
+| File service properties | `stfsp-{workload}-{env}-{loc}-01` | `stfsp-alpha.{workload}-{env}-{loc}-01` |
+| Blob container `data` | `stctr-data-{env}-{loc}-01` | `stctr-alpha.data-{env}-{loc}-01` |
+| Table, queue, file share | `sttbl-` / `stq-` / `stfs-{child}-...` | `sttbl-` / `stq-` / `stfs-alpha.{child}-...` |
+| SFTP user `bob` on `data` | `sftp-data-bob` | `sftp-alpha.data-bob` |
+| `app_workload` endpoint secrets | `blob-endpoint`, `tables-endpoint`, `file-endpoint`, `queue-endpoint` | `alpha-blob-endpoint`, ... |
+| `app_workload` role assignments | `iam-{app}-{role}-...` | `iam-alpha-{app}-{role}-...` |
+| Stack output | `storage_account` (or `{exports_prefix}_storage_account`) | `alpha_storage_account` (an explicit `exports_prefix` still wins) |
+
+Legacy names are the names every account had before they were scoped per account; two accounts with legacy names collide when both have file shares or reuse a child name. Scoped names contain the account name and a dot, which no Azure child name can contain, so they never collide with each other or with a legacy name. The dot appears only in Pulumi names: the Azure names of containers, shares and so on are unchanged.
+
+`legacy_names` chooses per account:
+
+| Accounts in the list | `legacy_names` | The account uses |
+|---|---|---|
+| one | unset or `true` | legacy names, exactly as before |
+| one | `false` (needs `name`) | scoped names |
+| several | must be set on every account | `true`: legacy names (at most one account); `false`: scoped names |
+
+An account without `name` can only use legacy names. Only the account with legacy names keeps the old component alias `st-{workload_name}`, the endpoint secret names and the `storage_account` output.
+
+```yaml
+config:
+  storage_accounts:
+    - name: alpha          # deployed before beta was added
+      legacy_names: true
+      storage_containers: [data]
+      file_shares: [{name: share}]
+    - name: beta           # added now
+      legacy_names: false
+      storage_containers: [data]
+      file_shares: [{name: share}]
+```
+
+Managed storages of a Container App environment take the same `legacy_names` field. Their account name is `stcae{first 8 letters and digits of name}{env}001`; set `account_name` when two managed storages would get the same one.
+
+### Upgrading
+
+Every child aliases the name it has with the other kind of names, so switching an account between legacy and scoped names renames its resources in the Pulumi state without replacing them in Azure. Endpoint secrets and stack outputs are not resources and cannot be aliased; that is why one account keeps the legacy ones, and why the config has to say which.
+
+| Starting point | Config change | Expected preview |
+|---|---|---|
+| One account | none | no changes |
+| One account, adding more | `legacy_names: true` on the existing account, `false` on the new ones | creates for the new accounts only (for state from before 0.100.1, also the component renamed through its alias) |
+| Several accounts deployed with 0.100.1-0.101.0 | `true` on one account, `false` on the others. Choose the one whose `storage_account` output other stacks read; without `exports_prefix` that was the last account in the list. | no creates or deletes: the `false` accounts' children are renamed through aliases, and they get new `{name}_storage_account` outputs |
+| Move an account to scoped names | `false` on it (alone, or next to accounts that do not share its legacy names) | renames only. Its endpoint secrets and output key change: update `env_secrets` and stack references. |
+| Several accounts down to one | keep the remaining account's flag | deletes of the removed accounts only |
+
+Always run a preview first:
+
+- A replace of a container, share, table, queue, file service properties or role assignment means `true` is on the wrong account. Stop and move it.
+- "Duplicate resource alias" means two `false` accounts claim a resource that exists: set `true` on the account that owns it. Without this check, the file service properties of that account (SMB hardening, share soft delete) would be reset when the old resource is deleted.
+- With `--skip-preview`, the first claim is applied before the second one fails.
+
+### Creating accounts in code
+
+Create accounts that share a parent with `create_storage_accounts(stack, configs, opts)`. It checks the list (unique names, the `legacy_names` rules) and plans the names of all accounts together (`plan_storage_naming`). A `StorageAccount` created directly is planned as a lone account: legacy names unless `legacy_names` is false. `legacy_alias=False` keeps a named legacy account from aliasing `st-{workload_name}`.
 
 ## Configuration Options
 

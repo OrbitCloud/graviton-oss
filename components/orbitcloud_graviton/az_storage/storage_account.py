@@ -11,6 +11,12 @@ from orbitcloud_graviton.az_lib.types import AzureIdRef
 from orbitcloud_graviton.az_network import PrivateEndpoint
 from orbitcloud_graviton.az_network.private_endpoint import PrivateEndpointConfig
 from orbitcloud_graviton.az_storage.iam_roles import StorageAccountAppPermissions
+from orbitcloud_graviton.az_storage.naming import (
+    LegacyKey,
+    StorageAccountNaming,
+    plan_storage_naming,
+    sftp_user_part,
+)
 from orbitcloud_graviton.pulumi_lib import AzureStack
 
 
@@ -70,6 +76,15 @@ class StorageAccountConfig(BaseModel):
             "the account name; only one account per list may do so."
         ),
     )
+    legacy_names: bool | None = Field(
+        default=None,
+        description=(
+            "Keep the resource names this account had before names were scoped per account. "
+            "An account alone in its list keeps them unless this is false. With several "
+            "accounts, set it on each: true on the account that was deployed before the others "
+            "were added, false on the accounts you add."
+        ),
+    )
     kind: storage.Kind = storage.Kind.STORAGE_V2
     sku: storage.SkuName = storage.SkuName.PREMIUM_LRS
     tier: storage.AccessTier = storage.AccessTier.HOT
@@ -122,8 +137,16 @@ def _ensure_unique_names(accounts: list[StorageAccountConfig]) -> list[StorageAc
     return accounts
 
 
+def _validate_storage_accounts(accounts: list[StorageAccountConfig]) -> list[StorageAccountConfig]:
+    """Reject a list of accounts under one parent whose names would collide, or whose
+    `legacy_names` flags are missing or conflict."""
+    _ensure_unique_names(accounts)
+    plan_storage_naming(accounts)
+    return accounts
+
+
 UniqueStorageAccountConfigs = Annotated[
-    list[StorageAccountConfig], AfterValidator(_ensure_unique_names)
+    list[StorageAccountConfig], AfterValidator(_validate_storage_accounts)
 ]
 """A list of storage account configs whose Pulumi resource names cannot collide."""
 
@@ -132,13 +155,18 @@ class StorageAccount(pulumi.ComponentResource):
     """Azure storage account with opinionated defaults.
 
     The component is named `st-{config.name}`, or `st-{workload_name}` when `config.name` is
-    omitted, so several accounts can live under the same parent as long as their names differ.
+    omitted. Its children use legacy names (`stctr-data-...`) or names scoped by the account
+    name (`stctr-alpha.data-...`), as `naming` says; see `orbitcloud_graviton.az_storage.naming`.
+    Create accounts that share a parent with `create_storage_accounts`, which plans their names
+    together.
 
     Args:
         legacy_alias: Earlier versions named every component `st-{workload_name}`. When true, a
-            named account aliases that name so a stack deployed with a single account keeps its
-            state. Pulumi lets only one resource claim an alias, so pass `False` when creating
-            several accounts under the same parent.
+            named account with legacy names aliases that name so a stack deployed with a single
+            account keeps its state. Pulumi lets only one resource claim an alias, and only one
+            account of a list has legacy names.
+        naming: The account's part of a naming plan (`plan_storage_naming`). Defaults to the
+            plan of a lone account.
     """
 
     def __init__(
@@ -148,16 +176,18 @@ class StorageAccount(pulumi.ComponentResource):
         opts: pulumi.ResourceOptions | None = None,
         *,
         legacy_alias: bool = True,
+        naming: StorageAccountNaming | None = None,
     ) -> None:
         self.config: StorageAccountConfig = config
         self.stack: AzureStack = stack
+        self.naming: StorageAccountNaming = naming or plan_storage_naming([config])[0]
 
         # Only the component's own URN depends on this name: child URNs carry the parent's
         # type, not its name, and child names are built from `config.name` and the stack.
         component_name = f"st-{self.config.name or self.stack.workload_name}"
         previous_name = f"st-{self.stack.workload_name}"
         component_opts = opts
-        if legacy_alias and component_name != previous_name:
+        if legacy_alias and self.naming.component_alias and component_name != previous_name:
             component_opts = pulumi.ResourceOptions.merge(
                 opts, pulumi.ResourceOptions(aliases=[pulumi.Alias(name=previous_name)])
             )
@@ -187,6 +217,44 @@ class StorageAccount(pulumi.ComponentResource):
         self.private_endpoints: list[PrivateEndpoint] = self._private_endpoints()
 
         self._outputs()
+
+    def _child_name(self, part: str, name_of: Callable[[str], str]) -> str:
+        """The child's name, from the part that identifies it (`data` for container `data`)."""
+        return name_of(self.naming.part(part))
+
+    def _child_opts(
+        self,
+        key: LegacyKey,
+        part: str,
+        name_of: Callable[[str], str],
+        opts: pulumi.ResourceOptions | None = None,
+    ) -> pulumi.ResourceOptions:
+        """Options for a child, with aliases to the names it had with the other naming."""
+        aliases = [pulumi.Alias(name=name_of(p)) for p in self.naming.alias_parts(key, part)]
+        return pulumi.ResourceOptions.merge(
+            opts1=self._opts,
+            opts2=pulumi.ResourceOptions.merge(
+                opts1=opts, opts2=pulumi.ResourceOptions(aliases=aliases or None)
+            ),
+        )
+
+    def _name_of_container(self, part: str) -> str:
+        return self.stack.name_for(resource_type=storage.BlobContainer, workload_name=part)
+
+    def _name_of_table(self, part: str) -> str:
+        return self.stack.name_for(resource_type=storage.Table, workload_name=part)
+
+    def _name_of_queue(self, part: str) -> str:
+        return self.stack.name_for(resource_type=storage.Queue, workload_name=part)
+
+    def _name_of_share(self, part: str) -> str:
+        return self.stack.name_for(resource_type=storage.FileShare, workload_name=part)
+
+    def _name_of_file_service(self, part: str) -> str:
+        return self.stack.name_for(resource_type=storage.FileServiceProperties, workload_name=part)
+
+    def _name_of_local_user(self, part: str) -> str:
+        return f"sftp-{part}"
 
     def _storage_account(self) -> storage.StorageAccount:
         return storage.StorageAccount(
@@ -290,17 +358,17 @@ class StorageAccount(pulumi.ComponentResource):
             (
                 [
                     storage.BlobContainer(
-                        resource_name=self.stack.name_for(
-                            resource_type=storage.BlobContainer, workload_name=container
-                        ),
+                        resource_name=self._child_name(container, self._name_of_container),
                         args=storage.BlobContainerArgs(
                             container_name=container,
                             account_name=self.storage_account.name,
                             resource_group_name=self.stack.resource_group.name,
                         ),
-                        opts=pulumi.ResourceOptions.merge(
-                            opts1=self._opts,
-                            opts2=pulumi.ResourceOptions(parent=self.storage_account),
+                        opts=self._child_opts(
+                            ("BlobContainer", container),
+                            container,
+                            self._name_of_container,
+                            pulumi.ResourceOptions(parent=self.storage_account),
                         ),
                     )
                     for container in self.config.storage_containers
@@ -315,16 +383,16 @@ class StorageAccount(pulumi.ComponentResource):
             (
                 [
                     storage.Table(
-                        resource_name=self.stack.name_for(
-                            resource_type=storage.Table, workload_name=table
-                        ),
+                        resource_name=self._child_name(table, self._name_of_table),
                         table_name=table,
                         account_name=self.storage_account.name,
                         resource_group_name=self.stack.resource_group.name,
                         signed_identifiers=[],
-                        opts=pulumi.ResourceOptions.merge(
-                            opts1=self._opts,
-                            opts2=pulumi.ResourceOptions(parent=self.storage_account),
+                        opts=self._child_opts(
+                            ("Table", table),
+                            table,
+                            self._name_of_table,
+                            pulumi.ResourceOptions(parent=self.storage_account),
                         ),
                     )
                     for table in self.config.storage_tables
@@ -339,15 +407,15 @@ class StorageAccount(pulumi.ComponentResource):
             [
                 (
                     storage.Queue(
-                        resource_name=self.stack.name_for(
-                            resource_type=storage.Queue, workload_name=queue
-                        ),
+                        resource_name=self._child_name(queue, self._name_of_queue),
                         queue_name=queue,
                         account_name=self.storage_account.name,
                         resource_group_name=self.stack.resource_group.name,
-                        opts=pulumi.ResourceOptions.merge(
-                            opts1=self._opts,
-                            opts2=pulumi.ResourceOptions(parent=self.storage_account),
+                        opts=self._child_opts(
+                            ("Queue", queue),
+                            queue,
+                            self._name_of_queue,
+                            pulumi.ResourceOptions(parent=self.storage_account),
                         ),
                     )
                 )
@@ -365,25 +433,27 @@ class StorageAccount(pulumi.ComponentResource):
 
         for share in self.config.file_shares or []:
             _shares[share.name] = storage.FileShare(
-                resource_name=self.stack.name_for(
-                    resource_type=storage.FileShare, workload_name=share.name
-                ),
+                resource_name=self._child_name(share.name, self._name_of_share),
                 args=storage.FileShareArgs(
                     share_name=share.name,
                     account_name=self.storage_account.name,
                     resource_group_name=self.stack.resource_group.name,
                     share_quota=share.share_quota,
                 ),
-                opts=pulumi.ResourceOptions.merge(
-                    opts1=self._opts,
-                    opts2=pulumi.ResourceOptions(parent=self.storage_account),
+                opts=self._child_opts(
+                    ("FileShare", share.name),
+                    share.name,
+                    self._name_of_share,
+                    pulumi.ResourceOptions(parent=self.storage_account),
                 ),
             )
         return _shares
 
     def _storage_file_share_security(self) -> storage.FileServiceProperties | None:
+        key: LegacyKey = ("FileServiceProperties",)
+        workload = self.stack.workload_name
         return storage.FileServiceProperties(
-            resource_name=self.stack.name_for(resource_type=storage.FileServiceProperties),
+            resource_name=self._child_name(workload, self._name_of_file_service),
             args=storage.FileServicePropertiesArgs(
                 resource_group_name=self.stack.resource_group.name,
                 account_name=self.storage_account.name,
@@ -405,7 +475,7 @@ class StorageAccount(pulumi.ComponentResource):
                     days=30, enabled=True
                 ),
             ),
-            opts=self._opts,
+            opts=self._child_opts(key, workload, self._name_of_file_service),
         )
 
     def _sftp_users(self) -> list[storage.LocalUser]:
@@ -431,8 +501,9 @@ class StorageAccount(pulumi.ComponentResource):
                         )
                     ]
 
+                    part = sftp_user_part(container_name, user.username)
                     sftp_user = storage.LocalUser(
-                        resource_name=f"sftp-{container_name}-{user.username}",
+                        resource_name=self._child_name(part, self._name_of_local_user),
                         args=storage.LocalUserArgs(
                             account_name=self.storage_account.name,
                             username=user.username,
@@ -445,9 +516,11 @@ class StorageAccount(pulumi.ComponentResource):
                                 for key in user.ssh_keys or []
                             ],
                         ),
-                        opts=pulumi.ResourceOptions.merge(
-                            opts1=self._opts,
-                            opts2=pulumi.ResourceOptions(
+                        opts=self._child_opts(
+                            ("LocalUser", part),
+                            part,
+                            self._name_of_local_user,
+                            pulumi.ResourceOptions(
                                 parent=self.storage_account, depends_on=self.storage_container
                             ),
                         ),
@@ -487,6 +560,24 @@ class StorageAccount(pulumi.ComponentResource):
 
         return active_endpoints
 
+    def endpoint_secrets(self) -> dict[str, pulumi.Output[Any]]:
+        """The account's endpoints as app secrets: `blob-endpoint`, ... with legacy names, and
+        `{name}-blob-endpoint`, ... with scoped names."""
+        return {
+            self.naming.endpoint_secret(key): endpoint
+            for key, endpoint in self.get_endpoints(suffix="endpoint").items()
+        }
+
+    @property
+    def role_assignment_prefix(self) -> str | None:
+        """`IamAssignmentConfig.name_prefix` for role assignments that grant apps access."""
+        return self.naming.role_assignment_prefix
+
+    @property
+    def previous_role_assignment_prefixes(self) -> tuple[str | None, ...]:
+        """Prefixes those role assignments had with the other naming, to alias them."""
+        return self.naming.previous_role_assignment_prefixes
+
     def get_private_endpoints(self) -> dict[pulumi.Output[str], dict[str, Any]] | None:
         if self.private_endpoints:
             return {
@@ -515,8 +606,24 @@ class StorageAccount(pulumi.ComponentResource):
                     "private_endpoints": self.get_private_endpoints(),
                 },
             },
-            prefix=self.config.exports_prefix,
+            prefix=self.naming.exports_prefix(self.config.exports_prefix),
         )
+
+
+def endpoint_secret_names(config: StorageAccountConfig, naming: StorageAccountNaming) -> list[str]:
+    """The names `StorageAccount.endpoint_secrets()` gives, without creating the account.
+
+    Endpoint availability depends on the SKU and kind, as in `StorageAccount.get_endpoints`.
+    """
+    standard = config.sku.value.startswith("Standard")
+    services = ["blob"]
+    if standard:
+        services.append("tables")
+    if standard or config.kind == storage.Kind.FILE_STORAGE:
+        services.append("file")
+    if standard:
+        services.append("queue")
+    return [naming.endpoint_secret(f"{service}-endpoint") for service in services]
 
 
 def create_storage_accounts(
@@ -528,22 +635,26 @@ def create_storage_accounts(
 ) -> list[StorageAccount]:
     """Create one `StorageAccount` per config under the same parent.
 
-    A lone account aliases the legacy component name `st-{workload_name}`, so a stack deployed
-    with one account keeps its state. Several accounts claim no alias: Pulumi fails an update
-    in which two resources claim the same existing alias, which is the update that adds a
-    second account.
+    The accounts' names are planned together (`plan_storage_naming`): the account with legacy
+    names keeps the names a stack deployed with it alone has, including the component alias
+    `st-{workload_name}`, and the others get names scoped by their account name. The list is
+    checked like `UniqueStorageAccountConfigs` before anything is registered.
 
     Args:
         stack_for: Returns the stack for an account, e.g. to give each one its own
-            `exports_prefix`. Defaults to `stack`.
+            `exports_prefix`. Defaults to `stack`. The accounts must share the workload name,
+            environment and location, which their legacy names are built from.
+
+    Raises:
+        ValueError: names collide, or the `legacy_names` flags are missing or conflict.
     """
-    legacy_alias = len(configs) == 1
+    configs = _validate_storage_accounts(list(configs))
     return [
         StorageAccount(
             stack=stack_for(config) if stack_for else stack,
             config=config,
             opts=opts,
-            legacy_alias=legacy_alias,
+            naming=naming,
         )
-        for config in configs
+        for config, naming in zip(configs, plan_storage_naming(configs), strict=True)
     ]

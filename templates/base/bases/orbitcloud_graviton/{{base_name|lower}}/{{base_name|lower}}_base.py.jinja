@@ -1,7 +1,3 @@
-from typing import List, Optional
-
-import pulumi
-
 from orbitcloud_graviton.pulumi_lib import (
     AzureStack,
     EntraStack,
@@ -20,8 +16,20 @@ def deploy() -> None:
     generate_stack_schema(model={{base_name}}Config, output_file=".stack_schema.json")
 
     config: {{base_name}}Config = {{base_name}}Config.model_validate({})
-    entra_config: EntraStack = EntraStack.model_validate({})
 
     # Get Azure Stack and export resource group
     stack: AzureStack = get_azure_stack()
     entra_config: EntraStack = get_entra_stack()
+
+    create_components(stack=stack, entra_config=entra_config, config=config)
+
+
+def create_components(
+    stack: AzureStack,
+    entra_config: EntraStack,
+    config: {{base_name}}Config,
+) -> None:
+    """Create the components of the {{base_name}} base from its stack config."""
+    # For example:
+    # opts = pulumi.ResourceOptions(parent=stack.resource_group)
+    # MyComponent(stack=stack, entra_config=entra_config, config=config.my_component, opts=opts)

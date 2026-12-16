@@ -6,7 +6,7 @@ in the Graviton CDK. These serve as both documentation and integration test targ
 ## Prerequisites
 
 - Python 3.12+
-- [Poetry](https://python-poetry.org/) installed
+- [uv](https://docs.astral.sh/uv/) installed
 - [Pulumi CLI](https://www.pulumi.com/docs/install/) installed
 - Azure CLI (`az login`) with an active session
 - A Pulumi account and organization
@@ -15,7 +15,8 @@ in the Graviton CDK. These serve as both documentation and integration test targ
 
 ```bash
 cd development/
-poetry install
+uv sync                    # .venv with orbitcloud-graviton installed editable from ..
+source .venv/bin/activate  # or prefix the pulumi commands below with `uv run`
 ```
 
 ## Placeholder Values

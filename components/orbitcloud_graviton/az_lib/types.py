@@ -70,7 +70,7 @@ class AzureResourceId:
         cls, source_type: Any, handler: GetCoreSchemaHandler
     ) -> core_schema.CoreSchema:
         return core_schema.with_info_after_validator_function(
-            function=cls.validate, schema=handler(str), field_name=handler.field_name
+            function=cls.validate, schema=handler(str)
         )
 
     def _params(self) -> dict[str, str]:

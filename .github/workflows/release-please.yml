@@ -31,7 +31,9 @@ jobs:
           permission-contents: write
           permission-pull-requests: write
 
-      - uses: googleapis/release-please-action@v5
+      # Pinned to a commit: this third-party action gets a token that can write to the
+      # repo. Dependabot bumps the SHA and the version comment together.
+      - uses: googleapis/release-please-action@551209b7dd10cb61b2fbcdce28aa097d1e689759 # v5.0.3
         with:
           token: ${{ steps.bot-token.outputs.token }}
           config-file: release-please-config.json

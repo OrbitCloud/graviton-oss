@@ -1,6 +1,6 @@
 {
   "$schema": "https://raw.githubusercontent.com/googleapis/release-please/main/schemas/config.json",
-  "bootstrap-sha": "17e56267f93c963dbd101c1c7ea748a0cbe789c0",
+  "bootstrap-sha": "3d336dd1f9106ef49ce739bef046bf8f843d113f",
   "include-component-in-tag": false,
   "include-v-in-tag": true,
   "packages": {
@@ -8,8 +8,12 @@
       "release-type": "simple",
       "version-file": "VERSION",
       "extra-files": [
-        { "type": "toml", "path": "pyproject.toml", "jsonpath": "$.tool.poetry.version" },
-        { "type": "toml", "path": "pyproject.toml", "jsonpath": "$.project.version" }
+        { "type": "toml", "path": "pyproject.toml", "jsonpath": "$.project.version" },
+        {
+          "type": "toml",
+          "path": "uv.lock",
+          "jsonpath": "$.package[?(@.name.value=='orbitcloud-graviton')].version"
+        }
       ],
       "bump-minor-pre-major": true,
       "bump-patch-for-minor-pre-major": false,

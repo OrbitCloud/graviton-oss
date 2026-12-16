@@ -76,8 +76,8 @@ from the [Conventional Commits](https://www.conventionalcommits.org/) merged to 
 1. Merge PRs to `main` with conventional commit messages (squashing several commits
    uses the PR title, so give the PR a conventional title too).
 2. The Release Please workflow keeps one release PR open, `chore(main): release X.Y.Z`.
-   It bumps `VERSION` and the version in `pyproject.toml` and adds the release notes
-   to `CHANGELOG.md`. It is rebuilt on top of `main` only when its release notes
+   It bumps `VERSION` and the project version in `pyproject.toml` and `uv.lock`, and
+   adds the release notes to `CHANGELOG.md`. It is rebuilt on top of `main` only when its release notes
    change, e.g. after a new `feat`, `fix`, `perf` or `refactor` commit, so other
    commits (such as Dependabot's `build(deps)` bumps) can leave it behind `main`.
    `main` requires PRs to be up to date: if the release PR is out of date, use
@@ -86,8 +86,8 @@ from the [Conventional Commits](https://www.conventionalcommits.org/) merged to 
    GitHub release, and the workflow adds an `X.Y.Z` tag on the same commit. Pin
    either tag (`tag = "X.Y.Z"` in a uv git source, `@vX.Y.Z` in a pip URL).
 
-Don't edit `VERSION`, the version in `pyproject.toml`, `CHANGELOG.md` or
-`.release-please-manifest.json` by hand. The config is in `release-please-config.json`.
+Don't edit `VERSION`, the project version in `pyproject.toml` or `uv.lock`,
+`CHANGELOG.md` or `.release-please-manifest.json` by hand. The config is in `release-please-config.json`.
 
 To communicate the intent of your changes to the release process, use these prefixes:
 

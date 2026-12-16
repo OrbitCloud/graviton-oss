@@ -1,8 +1,8 @@
 name: Release Please
 
 # Release Please keeps one release PR open, built from the conventional commits
-# merged to main since the last release. It bumps VERSION and the version in
-# pyproject.toml and adds the CHANGELOG.md entry. Merging that PR tags vX.Y.Z and
+# merged to main since the last release. It bumps VERSION and the project version in
+# pyproject.toml and uv.lock, and adds the CHANGELOG.md entry. Merging that PR tags vX.Y.Z and
 # publishes the GitHub release; the last step adds the X.Y.Z tag on the same commit.
 # Config: release-please-config.json and .release-please-manifest.json.
 on:

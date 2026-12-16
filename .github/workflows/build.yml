@@ -17,6 +17,8 @@ jobs:
         with:
           enable-cache: true
 
+      # No --no-build: pulumiverse-time publishes only an sdist, so uv has to build it, as
+      # Poetry did. uv.lock pins its version and sdist hash.
       - run: uv sync --locked
 
       - run: make lint

@@ -16,9 +16,14 @@ config:
 
 `name` is the Azure storage account name: 3-24 lowercase letters and digits, unique across Azure. It also names the account's Pulumi resources: the component is `st-{name}`. If you omit `name`, Azure Native generates the account name and the component is `st-{workload_name}`.
 
-Several storage accounts can share a stack (`storage_accounts` in `app_zone`, `datazone` and `app_workload`). Their names must be unique, and at most one may omit `name`. They also must not both define file shares, or reuse a container, table, queue, file share or SFTP user name: those child resources are not yet named per account.
+Several storage accounts can share a stack in `app_zone` and `datazone`, and in an `app_workload` without apps or jobs (`storage_accounts`). Their names must be unique, and at most one may omit `name`. Child resources are not yet named per account, so the accounts must not both define file shares (each one creates `FileServiceProperties` named after the workload), or reuse a container, table, queue, file share or SFTP user name.
 
-Earlier versions named every component `st-{workload_name}`. A single named account aliases that name (`StorageAccount(..., legacy_alias=True)`, the default), so existing stacks upgrade without changes. Pass `legacy_alias=False` when you create several accounts under the same parent: Pulumi allows only one resource to claim an alias.
+These setups are not supported yet and are rejected when the config is loaded:
+
+- `app_workload` with more than one storage account when apps or jobs are defined. Every account adds the same endpoint secrets (`blob-endpoint`, ...) to each app and job, and two accounts that grant the same `app_permissions` role create role assignments with the same name.
+- `ContainerAppEnv` with more than one managed storage that defines file shares, because of the `FileServiceProperties` name above.
+
+Earlier versions named every component `st-{workload_name}`. Create accounts that share a parent with `create_storage_accounts(stack, configs, opts)`: when it creates a single account, a named account aliases that old name, so existing stacks upgrade without changes. For several accounts it sets no alias, because Pulumi allows only one resource to claim an alias. When you create `StorageAccount` directly, `legacy_alias=True` (the default) adds the alias; pass `legacy_alias=False` when several accounts share a parent.
 
 ## Configuration Options
 

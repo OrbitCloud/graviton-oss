@@ -70,25 +70,50 @@ uvx --from polylith-cli poly info
 
 ## Versioning & Commit messages
 
-Releases are automatically created by commitizen in the build workflow when a
-commit is pushed to the `main` branch. To communicate the intent of your changes
-to the release process, please use the following prefixes:
+Releases are made by [Release Please](https://github.com/googleapis/release-please)
+from the [Conventional Commits](https://www.conventionalcommits.org/) merged to `main`:
 
-- `feat:` New feature - will trigger a minor version bump
-- `fix:` Bug fix - will trigger a patch version bump
+1. Merge PRs to `main` with conventional commit messages (squashing several commits
+   uses the PR title, so give the PR a conventional title too).
+2. The Release Please workflow keeps one release PR open, `chore(main): release X.Y.Z`.
+   It bumps `VERSION` and the project version in `pyproject.toml` and `uv.lock`, and
+   adds the release notes to `CHANGELOG.md`. It is rebuilt on top of `main` only when its release notes
+   change, e.g. after a new `feat`, `fix`, `perf` or `refactor` commit, so other
+   commits (such as Dependabot's `build(deps)` bumps) can leave it behind `main`.
+   `main` requires PRs to be up to date: if the release PR is out of date, use
+   "Update branch" (or wait for the next releasable commit) before merging.
+3. Merge the release PR to release: Release Please tags `vX.Y.Z` and publishes the
+   GitHub release, and the workflow adds an `X.Y.Z` tag on the same commit. Pin
+   either tag (`tag = "X.Y.Z"` in a uv git source, `@vX.Y.Z` in a pip URL).
+
+Don't edit `VERSION`, the project version in `pyproject.toml` or `uv.lock`,
+`CHANGELOG.md` or `.release-please-manifest.json` by hand. The config is in `release-please-config.json`.
+
+To communicate the intent of your changes to the release process, use these prefixes:
+
+- `feat:` New feature - minor version bump
+- `fix:` Bug fix - patch version bump
+- `perf:` Performance improvement - patch version bump
+- `refactor:` Code refactor - patch version bump
 - `test:` Adding or updating tests
-- `refactor:` Code refactor
 - `style:` Code style update
-- `chore:` Maintenance task (e.g. bumping dependencies)
+- `chore:` Maintenance task
+- `build:` Build and dependency changes (e.g. bumping dependencies)
 - `docs:` Documentation update
-- `ci`: CI/CD related changes
+- `ci:` CI/CD related changes
+
+`test`, `style`, `chore`, `build`, `docs` and `ci` commits don't start a release on
+their own and are left out of the changelog.
+
+Commit messages are checked by the commitizen `commit-msg` hook. Enable it with
+`pre-commit install --hook-type commit-msg`; `cz commit` helps write a valid message.
 
 ### Breaking changes
 
-When commitizen sees `BREAKING CHANGE` in the commit message, it will trigger a
-major version bump – `cz commit` is your friend here and will automatically
-include the breaking changes in the changelog and release message.
+Mark a breaking change with `!` after the type (`feat(az_sql)!: ...`) or a
+`BREAKING CHANGE:` footer, which `cz commit` writes for you. Both go into the
+changelog and release notes.
 
-Right now we've set `major_version_zero = true` in `pyproject.toml` which means
-that we're still in v0.x.x and breaking changes will not trigger a major version
-as all versions are considered unstable.
+We're still in v0.x.x, and all versions are considered unstable: with
+`bump-minor-pre-major` set in `release-please-config.json`, a breaking change bumps
+the minor version, not the major one.

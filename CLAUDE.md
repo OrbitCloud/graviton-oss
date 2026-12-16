@@ -36,3 +36,5 @@ Run validation before committing: `make fmt && make lint && make test`
 - PR links are automatically surfaced after `git push` via a PostToolUse hook
 - Use `make` targets for all build, lint, and test operations
 - Follow TDD: write a failing test, implement, refactor
+- Releases come from Release Please (README "Versioning & Commit messages"): use Conventional
+  Commits and never edit `VERSION`, the `pyproject.toml` version or `CHANGELOG.md` by hand

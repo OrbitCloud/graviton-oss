@@ -209,12 +209,7 @@ known-third-party = [
     "pydantic",
 ]
 
+# Commit message linting only (pre-commit commit-msg hook, `cz commit`). Versions,
+# tags and CHANGELOG.md are managed by Release Please: see release-please-config.json.
 [tool.commitizen]
-bump_message = "bump: $current_version → $new_version"
-changelog_incremental = true
-major_version_zero = true                              # Remove when we hit 1.0.0
 name = "cz_conventional_commits"
-tag_format = "v$version"
-update_changelog_on_bump = true
-version_files = ["VERSION"]
-version_provider = "uv"

@@ -53,6 +53,9 @@ build-backend = "hatchling.build"
 packages = ["bases/orbitcloud_graviton", "components/orbitcloud_graviton"]
 # Both roots carry a py.typed marker; ship one copy.
 exclude = ["bases/orbitcloud_graviton/py.typed"]
+# Editable installs (uv sync) must put both namespace roots on sys.path; hatchling's
+# default picks only one of them.
+dev-mode-dirs = ["bases", "components"]
 
 [tool.hatch.build.targets.sdist]
 only-include = ["bases/orbitcloud_graviton", "components/orbitcloud_graviton"]

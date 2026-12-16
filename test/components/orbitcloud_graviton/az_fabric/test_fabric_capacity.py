@@ -172,6 +172,21 @@ def test_capacity_name_drops_separators_from_stack_env(env: str) -> None:
     assert component.capacity._name == "fctestworkloaddev1neu01"
 
 
+# Workloads whose names were valid before separators were dropped: title-casing in
+# resource_namer turns "ß" into "ss", "ı" into "i", "ſ" into "s" and "ﬁ" into "fi".
+@pytest.mark.parametrize(
+    "workload_name", ["sales-ß", "data-ı", "log-ſ", "app-ﬁle", "sales-analytics", "SalesTeam"]
+)
+@pulumi.runtime.test
+def test_capacity_name_is_unchanged_for_names_that_were_valid(workload_name: str) -> None:
+    stack = _make_stack(workload_name=workload_name, env="dev")
+    previous_name = stack.name_for(resource_type=fabric.FabricCapacity)
+
+    component = FabricCapacity(stack=stack, config=_config())
+
+    assert component.capacity._name == previous_name
+
+
 @pulumi.runtime.test
 def test_capacity_name_drops_separators_from_stack_workload_name() -> None:
     stack = _make_stack(workload_name="sales_analytics")

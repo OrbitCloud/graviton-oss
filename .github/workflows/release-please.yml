@@ -3,8 +3,8 @@ name: Release Please
 # Release Please keeps one release PR open, built from the conventional commits
 # merged to main since the last release. It bumps VERSION and the version in
 # pyproject.toml and adds the CHANGELOG.md entry. Merging that PR tags vX.Y.Z and
-# publishes the GitHub release. Config: release-please-config.json and
-# .release-please-manifest.json.
+# publishes the GitHub release; the last step adds the X.Y.Z tag on the same commit.
+# Config: release-please-config.json and .release-please-manifest.json.
 on:
   push:
     branches: [main]
@@ -34,7 +34,19 @@ jobs:
       # Pinned to a commit: this third-party action gets a token that can write to the
       # repo. Dependabot bumps the SHA and the version comment together.
       - uses: googleapis/release-please-action@551209b7dd10cb61b2fbcdce28aa097d1e689759 # v5.0.3
+        id: release
         with:
           token: ${{ steps.bot-token.outputs.token }}
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
+
+      # Commitizen tagged every release both vX.Y.Z and X.Y.Z, and consumers pin either
+      # form (a uv source `tag = "X.Y.Z"`, a pip URL `@vX.Y.Z`). Release Please makes only
+      # vX.Y.Z, so add the unprefixed tag on the release commit to keep both pins working.
+      - name: Tag X.Y.Z alongside vX.Y.Z
+        if: ${{ steps.release.outputs.release_created }}
+        env:
+          GH_TOKEN: ${{ steps.bot-token.outputs.token }}
+          VERSION: ${{ steps.release.outputs.version }}
+          SHA: ${{ steps.release.outputs.sha }}
+        run: gh api "repos/$GITHUB_REPOSITORY/git/refs" -f "ref=refs/tags/$VERSION" -f "sha=$SHA"

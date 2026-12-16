@@ -67,7 +67,8 @@ from the [Conventional Commits](https://www.conventionalcommits.org/) merged to 
    It bumps `VERSION` and the version in `pyproject.toml`, adds the release notes
    to `CHANGELOG.md`, and updates itself as more commits land on `main`.
 3. Merge the release PR to release: Release Please tags `vX.Y.Z` and publishes the
-   GitHub release.
+   GitHub release, and the workflow adds an `X.Y.Z` tag on the same commit. Pin
+   either tag (`tag = "X.Y.Z"` in a uv git source, `@vX.Y.Z` in a pip URL).
 
 Don't edit `VERSION`, the version in `pyproject.toml`, `CHANGELOG.md` or
 `.release-please-manifest.json` by hand. The config is in `release-please-config.json`.

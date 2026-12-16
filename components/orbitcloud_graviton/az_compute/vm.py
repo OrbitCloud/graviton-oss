@@ -231,7 +231,9 @@ class VirtualMachine(pulumi.ComponentResource):
                     "id": self.vm.id,
                     "name": self.vm.name,
                     "username": self.config.os.admin.username,
-                    "private_ip": self.nic.nic.ip_configurations[0].private_ip_address,
+                    "private_ip": self.nic.nic.ip_configurations.apply(
+                        lambda cfgs: cfgs[0].private_ip_address if cfgs else None
+                    ),
                 }
             }
         )

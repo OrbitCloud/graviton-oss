@@ -16,6 +16,10 @@ from orbitcloud_graviton.pulumi_lib.types import TimeFromNow
 
 from .roles import get_entra_role_id_by_name
 
+# Marks IaC-managed Entra resources so they are recognisable in the portal /
+# Graph as infrastructure-as-code, not hand-created.
+MANAGED_BY_NOTE = "Managed by IaC"
+
 
 class ClientCredentialsConfig(BaseModel):
     display_name: str
@@ -57,6 +61,9 @@ class EntraAppBranding(BaseModel):
     terms_of_service_url: str | None = None
     homepage_url: str | None = None
     logo_file: FilePath | None = None
+    # Free-text "Internal notes" shown under Branding & properties in the portal.
+    # Defaults to the IaC-managed marker when not supplied.
+    internal_notes: str | None = None
 
     @field_validator("logo_file")
     def validate_logo_file(cls, value: PosixPath) -> PosixPath | None:
@@ -222,6 +229,7 @@ class EntraApp(ComponentResource):
                 display_name=self.config.display_name
                 or f"{self.config.name}-{self.stack.workload_name}-{self.stack.env}",
                 sign_in_audience=self.config.authentication.audience,
+                notes=self.config.authentication.branding.internal_notes or MANAGED_BY_NOTE,
                 owners=self.config.owners,
                 identifier_uris=self.config.authentication.identifier_uris,
                 logo_image=filebase64(
@@ -311,7 +319,7 @@ class EntraApp(ComponentResource):
                     issuer=cred.issuer,
                     audiences=cred.audiences,
                     subject=cred.subject,
-                    description=cred.description,
+                    description=cred.description or MANAGED_BY_NOTE,
                     opts=self._opts,
                 )
                 for cred in self.config.federated_credentials

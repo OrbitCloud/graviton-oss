@@ -1,3 +1,107 @@
+## v0.99.1 (2026-12-16)
+
+### Fix
+
+- **az_network**: handle optional NIC ip_configurations in private_ip export
+- **az_network**: read service tags from azure-mgmt-network 33 models
+
+## v0.99.0 (2026-09-17)
+
+### Feat
+
+- **az_app**: allow container apps without ingress
+- **az_appservice**: add web app component
+- **az_frontdoor**: add Azure Front Door component
+- **az_logic**: add Logic Apps workflow component
+
+### Fix
+
+- **az_lib**: restore web app naming and diagnostics after the Azure SDK bump
+
+## v0.98.0 (2026-08-12)
+
+### BREAKING CHANGE
+
+- max_size_gb no longer defaults to 32 GB. Pools that relied on
+the implicit default will omit the size and pick up the tier default on the
+next up (a resize diff); set max_size_gb explicitly to keep the prior size.
+
+### Feat
+
+- **entra**: thread workload-identity internal_notes in app_zone and landing_zone
+- **entra**: rename marker to "Managed by IaC" and allow notes on workload identities
+- **entra**: configurable Internal notes for app registrations
+- **entra**: mark Pulumi-managed app registrations and federated credentials
+- **pulumi_lib**: allow secretsprovider and encryptedkey in stack schema
+
+### Fix
+
+- **entra**: fetch Entra role templates lazily
+- **az_network**: set gateway-transit flags per direction on VNet peerings
+- **az_sql**: make elastic pool max size optional
+- **az_sql**: use a proper SKU for elastic pools
+
+## v0.97.0 (2026-06-04)
+
+### Feat
+
+- **az_app**: path-based routing support for Container Apps
+- **az_app**: add HttpRouteConfig for path-based traffic routing
+
+### Fix
+
+- re-sync stuck poetry package version to 0.96.0
+- **az_network**: accept default service tags in NSG rules
+- **az_app**: validate HttpRouteConfig name against Azure naming pattern
+
+## v0.96.0 (2026-05-29)
+
+### Feat
+
+- **claude**: improve AI workflow with allowlist, MCP servers, and post-push hook (#248)
+
+## v0.95.1 (2026-05-29)
+
+### Fix
+
+- **az_lib**: use configurationStores for App Configuration private link groupId (#284)
+
+## v0.95.0 (2026-05-19)
+
+### Feat
+
+- **az_ai**: add Microsoft AI Foundry support via CognitiveAccount
+
+## v0.94.0 (2026-05-15)
+
+### Feat
+
+- **datazone**: add datazone base orchestrating psql, mysql, sql, storage
+- **az_mysql**: add MySQL Flexible Server component
+
+## v0.93.1 (2026-03-29)
+
+### Fix
+
+- **ci**: pass bot token via input to action-gh-release
+
+## v0.93.0 (2026-03-29)
+
+### Feat
+
+- **SqlServer**: Support VirtualNetworkRules
+
+### Fix
+
+- **tests**: update metadata snapshot for VirtualNetworkRule
+- **PostgresFlexibleServer**: Remove unneeded encryption parameter
+
+## v0.92.0 (2026-03-03)
+
+### Feat
+
+- **development**: add example stacks for all 14 Graviton CDK base types (#250)
+
 ## v0.91.0 (2026-02-27)
 
 ### Feat

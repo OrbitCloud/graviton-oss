@@ -54,7 +54,9 @@ class NetworkInterface:
             exports={
                 "nic": {
                     "id": self.nic.id,
-                    "private_ip": self.nic.ip_configurations[0].private_ip_address,
+                    "private_ip": self.nic.ip_configurations.apply(
+                        lambda cfgs: cfgs[0].private_ip_address if cfgs else None
+                    ),
                 }
             }
         )

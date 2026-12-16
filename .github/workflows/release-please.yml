@@ -1,0 +1,38 @@
+name: Release Please
+
+# Release Please keeps one release PR open, built from the conventional commits
+# merged to main since the last release. It bumps VERSION and the version in
+# pyproject.toml and adds the CHANGELOG.md entry. Merging that PR tags vX.Y.Z and
+# publishes the GitHub release. Config: release-please-config.json and
+# .release-please-manifest.json.
+on:
+  push:
+    branches: [main]
+
+# Every API call uses the graviton-bot App token below, so GITHUB_TOKEN needs nothing.
+permissions: {}
+
+jobs:
+  release-please:
+    name: Release PR and release
+    runs-on: ubuntu-latest
+    environment: release
+    concurrency:
+      group: release-please
+      cancel-in-progress: false
+    steps:
+      # An App token, not GITHUB_TOKEN: pushes and PRs made with GITHUB_TOKEN don't
+      # start other workflows, so CI would never run on the release PR.
+      - uses: actions/create-github-app-token@v3.4.0
+        id: bot-token
+        with:
+          client-id: ${{ vars.GRAVITON_BOT_CLIENT_ID }}
+          private-key: ${{ secrets.GRAVITON_BOT_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+
+      - uses: googleapis/release-please-action@v5
+        with:
+          token: ${{ steps.bot-token.outputs.token }}
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json

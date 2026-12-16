@@ -62,6 +62,10 @@ The full cycle is defined in `.claude/commands/dev-cycle.md`. Agent role definit
 `.claude/agents/dev.md` and `.claude/agents/reviewer.md` -- these are the authoritative source.
 The `.github/agents/` files are derived copies adapted for Copilot frontmatter.
 
+Releases come from Release Please (see "Versioning & Commit messages" in `README.md`): use
+Conventional Commits and never edit `VERSION`, the `pyproject.toml` version or `CHANGELOG.md` by
+hand.
+
 ## Key Patterns
 
 - Pydantic v2 `ConfigDict` for resource configuration

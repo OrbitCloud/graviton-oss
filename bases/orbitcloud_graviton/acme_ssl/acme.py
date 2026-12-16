@@ -1,7 +1,6 @@
 import os
 
 import pulumi
-from cryptography.hazmat.backends import default_backend
 from cryptography.hazmat.primitives import serialization
 from pulumi import ComponentResource, Output, ResourceOptions
 from pulumi_azure_native import keyvault
@@ -197,9 +196,7 @@ class AcmeSsl(ComponentResource):
         ).apply(
             lambda args: (
                 args["cert"]
-                + serialization.load_pem_private_key(
-                    args["key"].encode(), password=None, backend=default_backend()
-                )
+                + serialization.load_pem_private_key(args["key"].encode(), password=None)
                 .private_bytes(
                     encoding=serialization.Encoding.PEM,
                     format=serialization.PrivateFormat.PKCS8,

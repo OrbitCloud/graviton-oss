@@ -1,14 +1,14 @@
-[tool.poetry]
-authors = ["Graviton CDK <admin@example.com>"]
-description = "Graviton CDK example stacks for development and integration testing"
+[project]
 name = "graviton-examples"
-package-mode = false
 version = "0.1.0"
+description = "Graviton CDK example stacks for development and integration testing"
+authors = [{ name = "Graviton CDK", email = "admin@example.com" }]
+requires-python = ">=3.12,<4.0"
+dependencies = ["orbitcloud-graviton"]
 
-[tool.poetry.dependencies]
-orbitcloud-graviton = { path = "..", develop = true }
-python = ">=3.12,<4.0"
+[tool.uv]
+# Only an environment for the example stacks, not a package to build.
+package = false
 
-[build-system]
-build-backend = "poetry.core.masonry.api"
-requires = ["poetry-core"]
+[tool.uv.sources]
+orbitcloud-graviton = { path = "..", editable = true }

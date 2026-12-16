@@ -12,7 +12,10 @@ Infrastructure-as-Code library for Azure, built on Pulumi with a Polylith monore
 
 ## Build and Test
 
+Dependencies are managed with [uv](https://docs.astral.sh/uv/) (`pyproject.toml` + `uv.lock`).
+
 ```bash
+make install  # uv sync: create .venv with all dependencies
 make fmt      # Ruff autofix + format
 make lint     # Ruff check (no fix)
 make test     # pytest with coverage

@@ -15,14 +15,16 @@ Graviton CDK is a modular infrastructure as code (IaC) development kit that enab
 
 ## Development
 
+Dependencies are managed with [uv](https://docs.astral.sh/uv/): `pyproject.toml` declares
+them and `uv.lock` pins every version. `make install` (`uv sync`) creates `.venv` with the
+Python version from `.python-version`; run tools in it with `uv run <command>`.
+
 ```ansi
 Usage: make <command>
 
 Initialize dev environment
-    install              Install Poetry dependencies
+    install              Install dependencies with uv
     install-precommit    Install pre-commit hooks
-    install-poly         Install polylith plugins
-    install-lego         Install lego acme cli
 
 Local development
     stacks               Check for changes in stacks
@@ -30,14 +32,15 @@ Local development
     fmt                  Ruff formatter and linter (autofix)
     lint                 Ruff formatter and linter (check mode)
     pyright              Run Pyright type checker
+    smoke                Build the wheel, install it in a clean venv and import every brick
 
 Scaffolding
     component            Create a new component
     base                 Create a new base
 
-Dependency choirs
-    outdated             Check for outdated Poetry dependencies
-    update               Update Poetry and pre-commit dependencies
+Dependency chores
+    outdated             Check for outdated direct dependencies
+    update               Update uv.lock and pre-commit hooks
 
 Help
     help                 (Default) Print listing of key targets with their descriptions
@@ -46,14 +49,23 @@ Help
 ## Adding components & bases
 
 - Structure based on [Polylith](https://polylith.gitbook.io/polylith/) & [python-polylith](https://github.com/DavidVujic/python-polylith).
+- Every brick under `components/orbitcloud_graviton/` and `bases/orbitcloud_graviton/` is
+  packaged in the wheel automatically.
+- The Polylith CLI reads the bricks from `[tool.polylith.bricks]` in `pyproject.toml`. After
+  creating a brick, run `poly sync` to add it there; the test suite fails until you do.
 
 ```bash
 # Create a new component
-poetry poly create component --name <component_name>
+make component
 
 # Create a new base
-poetry poly create base --name <base_name>
+make base
 
+# Add new bricks to [tool.polylith.bricks] (python-polylith CLI)
+uvx --from polylith-cli poly sync
+
+# Workspace overview
+uvx --from polylith-cli poly info
 ```
 
 ## Versioning & Commit messages

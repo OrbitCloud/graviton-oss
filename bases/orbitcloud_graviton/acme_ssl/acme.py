@@ -140,7 +140,8 @@ class AcmeSsl(ComponentResource):
                 account_key_pem=self.registration.account_key_pem,
                 certificate_p12_password=self.pfx_pass,
                 min_days_remaining=30,
-                key_type="2048",
+                # terraform-provider-acme 3.x (pulumiverse-acme 0.17+) renamed "2048".
+                key_type="RSA2048",
                 pre_check_delay=60,
                 revoke_certificate_on_destroy=False,
                 dns_challenges=[

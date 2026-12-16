@@ -50,7 +50,9 @@ Help
 
 - Structure based on [Polylith](https://polylith.gitbook.io/polylith/) & [python-polylith](https://github.com/DavidVujic/python-polylith).
 - Every brick under `components/orbitcloud_graviton/` and `bases/orbitcloud_graviton/` is
-  packaged automatically; there is no package list to update in `pyproject.toml`.
+  packaged in the wheel automatically.
+- The Polylith CLI reads the bricks from `[tool.polylith.bricks]` in `pyproject.toml`. After
+  creating a brick, run `poly sync` to add it there; the test suite fails until you do.
 
 ```bash
 # Create a new component
@@ -59,7 +61,10 @@ make component
 # Create a new base
 make base
 
-# Workspace overview (python-polylith CLI)
+# Add new bricks to [tool.polylith.bricks] (python-polylith CLI)
+uvx --from polylith-cli poly sync
+
+# Workspace overview
 uvx --from polylith-cli poly info
 ```
 

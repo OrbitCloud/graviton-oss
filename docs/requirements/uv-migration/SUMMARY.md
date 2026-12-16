@@ -105,7 +105,7 @@ The branch was merged with main ten months later and the migration redone on top
 | Smoke test | `make smoke` (`bin/wheel_smoke_test.sh` + `bin/check_wheel.py`) checks the wheel against every git-tracked file and imports all 44 bricks; CI runs the same target |
 | Release | commitizen `version_provider = "uv"`, so bump commits update `uv.lock` too and `uv sync --locked` keeps passing |
 | Dependabot | `package-ecosystem: uv` |
-| Follow-ups | `.devcontainer`, `.vscode`, README, Copilot instructions and `development/` moved to uv |
+| Polylith CLI | `[tool.polylith.bricks]` lists every brick: for a hatch project the Polylith CLI reads bricks only from there (hatchling ignores it), so without it `poly info`/`libs`/`check` saw none. `test/bases/.../test_polylith_bricks.py` fails when the table and the brick directories differ || Follow-ups | `.devcontainer`, `.vscode`, README, Copilot instructions and `development/` moved to uv |
 
 The suggested next steps above are resolved: `az_iam` no longer touches the event loop at import
 time, the duplicate `py.typed` is excluded from the wheel, and CI runs the smoke test.

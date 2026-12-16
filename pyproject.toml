@@ -47,8 +47,9 @@ requires = ["hatchling>=1.26"]
 build-backend = "hatchling.build"
 
 # Every brick under the two namespace roots ships in the wheel, so a new component or
-# base needs no edit here. orbitcloud_graviton stays an implicit (PEP 420) namespace
-# package: neither root has an __init__.py and hatchling adds none.
+# base needs no edit here (only in [tool.polylith.bricks], for the Polylith CLI).
+# orbitcloud_graviton stays an implicit (PEP 420) namespace package: neither root has an
+# __init__.py and hatchling adds none.
 [tool.hatch.build.targets.wheel]
 packages = ["bases/orbitcloud_graviton", "components/orbitcloud_graviton"]
 # Both roots carry a py.typed marker; ship one copy.
@@ -75,6 +76,55 @@ brick_docs_enabled = false
 
 [tool.polylith.test]
 enabled = false
+
+# The Polylith CLI (poly info/libs/check/sync) reads a hatch project's bricks only from this
+# table; hatchling ignores it. After adding a brick, run `uvx --from polylith-cli poly sync`.
+# test/bases/orbitcloud_graviton/test_polylith_bricks.py fails while the table is out of date.
+[tool.polylith.bricks]
+"bases/orbitcloud_graviton/acme_ssl" = "orbitcloud_graviton/acme_ssl"
+"bases/orbitcloud_graviton/app_workload" = "orbitcloud_graviton/app_workload"
+"bases/orbitcloud_graviton/app_zone" = "orbitcloud_graviton/app_zone"
+"bases/orbitcloud_graviton/appservice_suite" = "orbitcloud_graviton/appservice_suite"
+"bases/orbitcloud_graviton/azure_environment" = "orbitcloud_graviton/azure_environment"
+"bases/orbitcloud_graviton/azure_tenant" = "orbitcloud_graviton/azure_tenant"
+"bases/orbitcloud_graviton/azuresql" = "orbitcloud_graviton/azuresql"
+"bases/orbitcloud_graviton/datazone" = "orbitcloud_graviton/datazone"
+"bases/orbitcloud_graviton/entra_external_id" = "orbitcloud_graviton/entra_external_id"
+"bases/orbitcloud_graviton/firewall" = "orbitcloud_graviton/firewall"
+"bases/orbitcloud_graviton/hubspoke" = "orbitcloud_graviton/hubspoke"
+"bases/orbitcloud_graviton/landing_zone" = "orbitcloud_graviton/landing_zone"
+"bases/orbitcloud_graviton/oauth_apps" = "orbitcloud_graviton/oauth_apps"
+"bases/orbitcloud_graviton/oracledb" = "orbitcloud_graviton/oracledb"
+"bases/orbitcloud_graviton/workload_identities" = "orbitcloud_graviton/workload_identities"
+"components/orbitcloud_graviton/az_acr" = "orbitcloud_graviton/az_acr"
+"components/orbitcloud_graviton/az_ai" = "orbitcloud_graviton/az_ai"
+"components/orbitcloud_graviton/az_app" = "orbitcloud_graviton/az_app"
+"components/orbitcloud_graviton/az_appconfig" = "orbitcloud_graviton/az_appconfig"
+"components/orbitcloud_graviton/az_appservice" = "orbitcloud_graviton/az_appservice"
+"components/orbitcloud_graviton/az_backup" = "orbitcloud_graviton/az_backup"
+"components/orbitcloud_graviton/az_compute" = "orbitcloud_graviton/az_compute"
+"components/orbitcloud_graviton/az_eventgrid" = "orbitcloud_graviton/az_eventgrid"
+"components/orbitcloud_graviton/az_eventhub" = "orbitcloud_graviton/az_eventhub"
+"components/orbitcloud_graviton/az_frontdoor" = "orbitcloud_graviton/az_frontdoor"
+"components/orbitcloud_graviton/az_iam" = "orbitcloud_graviton/az_iam"
+"components/orbitcloud_graviton/az_keyvault" = "orbitcloud_graviton/az_keyvault"
+"components/orbitcloud_graviton/az_lib" = "orbitcloud_graviton/az_lib"
+"components/orbitcloud_graviton/az_logic" = "orbitcloud_graviton/az_logic"
+"components/orbitcloud_graviton/az_monitor" = "orbitcloud_graviton/az_monitor"
+"components/orbitcloud_graviton/az_mysql" = "orbitcloud_graviton/az_mysql"
+"components/orbitcloud_graviton/az_network" = "orbitcloud_graviton/az_network"
+"components/orbitcloud_graviton/az_postgres" = "orbitcloud_graviton/az_postgres"
+"components/orbitcloud_graviton/az_resources" = "orbitcloud_graviton/az_resources"
+"components/orbitcloud_graviton/az_servicebus" = "orbitcloud_graviton/az_servicebus"
+"components/orbitcloud_graviton/az_sql" = "orbitcloud_graviton/az_sql"
+"components/orbitcloud_graviton/az_storage" = "orbitcloud_graviton/az_storage"
+"components/orbitcloud_graviton/cloud_init" = "orbitcloud_graviton/cloud_init"
+"components/orbitcloud_graviton/entra" = "orbitcloud_graviton/entra"
+"components/orbitcloud_graviton/ora_queue" = "orbitcloud_graviton/ora_queue"
+"components/orbitcloud_graviton/pulumi" = "orbitcloud_graviton/pulumi"
+"components/orbitcloud_graviton/pulumi_jinja" = "orbitcloud_graviton/pulumi_jinja"
+"components/orbitcloud_graviton/pulumi_lib" = "orbitcloud_graviton/pulumi_lib"
+"components/orbitcloud_graviton/pulumi_mocks" = "orbitcloud_graviton/pulumi_mocks"
 
 [tool.pyright]
 include = ["bases", "components", "test"]

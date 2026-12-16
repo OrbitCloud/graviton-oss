@@ -14,7 +14,7 @@ install: ##@ Install dependencies with uv
 
 .PHONY: install-precommit
 install-precommit: ##@ Install pre-commit hooks
-	pre-commit install
+	uv run pre-commit install
 
 
 ##@
@@ -43,6 +43,10 @@ lint: ##@ Ruff formatter and linter (check mode)
 pyright: ##@ Run Pyright type checker
 	uv run pyright -p .
 
+.PHONY: smoke
+smoke: ##@ Build the wheel, install it in a clean venv and import every brick
+	@./bin/wheel_smoke_test.sh
+
 ##@
 ##@ Scaffolding
 ##@
@@ -60,13 +64,13 @@ base: ##@ Create a new base
 ##@
 
 .PHONY: outdated
-outdated: ##@ Check for outdated dependencies
-	uv tree --outdated
+outdated: ##@ Check for outdated direct dependencies
+	uv tree --outdated --depth 1
 
 .PHONY: update
-update: ##@ Update uv and pre-commit dependencies
+update: ##@ Update uv.lock and pre-commit hooks
 	uv lock --upgrade
-	pre-commit autoupdate
+	uv run pre-commit autoupdate
 
 
 ##@

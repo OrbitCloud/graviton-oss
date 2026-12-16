@@ -22,17 +22,10 @@ jobs:
       - run: make lint
       - run: make test
 
-      - name: Smoke test (build wheel and verify imports)
-        run: |
-          rm -rf dist/
-          uv build
-          uv run --isolated --with dist/orbitcloud_graviton-*.whl python -c "
-          from orbitcloud_graviton.az_storage import StorageAccount
-          from orbitcloud_graviton.az_network import Vnet
-          from orbitcloud_graviton.az_keyvault import KeyVault
-          from orbitcloud_graviton.az_postgres import PostgresFlexibleServer
-          print('All imports OK')
-          "
+      # Build sdist and wheel, install the wheel into a clean venv and check that it ships
+      # every tracked file of every brick and that each brick imports.
+      - name: Smoke test the wheel
+        run: make smoke
 
       - name: Save PR number
         if: github.event_name == 'pull_request'

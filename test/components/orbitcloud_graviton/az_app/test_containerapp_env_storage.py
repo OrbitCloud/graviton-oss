@@ -373,6 +373,52 @@ def test_multiple_managed_storages(stack: AzureStack) -> None:
 
 
 @pulumi.runtime.test
+def test_single_managed_storage_aliases_previous_component_name(
+    stack: AzureStack,
+) -> pulumi.Output[None]:
+    """A lone managed storage takes over the `st-{workload_name}` component it had before."""
+    config = ContainerAppEnvConfig(
+        storage=[ManagedStorage(name="data", file_shares=[ManagedStorageFileShare(name="s1")])]
+    )
+    cae = ContainerAppEnv(stack=stack, config=config)
+    assert cae.storage_accounts is not None
+    sa = cae.storage_accounts[0]
+
+    def check(args: list) -> None:
+        urn, *aliases = args
+        assert urn.endswith("Graviton:az_storage:StorageAccount::st-stcaedatatest001"), urn
+        assert len(aliases) == 1, aliases
+        assert aliases[0].endswith("Graviton:az_storage:StorageAccount::st-workload"), aliases
+
+    return pulumi.Output.all(sa.urn, *sa._aliases).apply(check)
+
+
+@pulumi.runtime.test
+def test_multiple_managed_storages_get_distinct_unaliased_components(
+    stack: AzureStack,
+) -> pulumi.Output[None]:
+    """Several managed storages get their own component names and none claims the old one,
+    since Pulumi rejects two resources aliasing the same URN."""
+    config = ContainerAppEnvConfig(
+        storage=[
+            ManagedStorage(name="data", file_shares=[]),
+            ManagedStorage(name="logs", file_shares=[]),
+        ]
+    )
+    cae = ContainerAppEnv(stack=stack, config=config)
+    assert cae.storage_accounts is not None
+    data, logs = cae.storage_accounts
+    assert data._aliases == []
+    assert logs._aliases == []
+
+    def check(urns: list[str]) -> None:
+        assert urns[0].endswith("::st-stcaedatatest001"), urns[0]
+        assert urns[1].endswith("::st-stcaelogstest001"), urns[1]
+
+    return pulumi.Output.all(data.urn, logs.urn).apply(check)
+
+
+@pulumi.runtime.test
 def test_empty_file_shares_creates_storage_but_no_env_storage(stack: AzureStack) -> None:
     """A ManagedStorage with empty file_shares creates a storage account but zero env storages."""
     config = ContainerAppEnvConfig(

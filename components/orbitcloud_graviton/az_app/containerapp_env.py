@@ -317,6 +317,7 @@ class ContainerAppEnv(pulumi.ComponentResource):
                     exports_prefix=f"cae_storage_{managed.name}",
                 ),
                 opts=pulumi.ResourceOptions(parent=self.environment),
+                legacy_alias=len(self.config.storage) == 1,
             )
             accounts.append(sa)
 

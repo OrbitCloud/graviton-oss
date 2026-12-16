@@ -1,9 +1,10 @@
+from collections import Counter
 from ipaddress import IPv4Address
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
 import pulumi
 from pulumi_azure_native import storage
-from pydantic import BaseModel, ConfigDict
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field
 
 from orbitcloud_graviton.az_lib.types import AzureIdRef
 from orbitcloud_graviton.az_network import PrivateEndpoint
@@ -59,7 +60,15 @@ class SftpUserConfig(BaseModel):
 
 
 class StorageAccountConfig(BaseModel):
-    name: str
+    name: str | None = Field(
+        default=None,
+        pattern=r"^[a-z0-9]{3,24}$",
+        description=(
+            "Azure storage account name: 3-24 lowercase letters and digits, globally unique. "
+            "Also names the account's Pulumi resources. Omit it to let Azure Native generate "
+            "the account name; only one account per list may do so."
+        ),
+    )
     kind: storage.Kind = storage.Kind.STORAGE_V2
     sku: storage.SkuName = storage.SkuName.PREMIUM_LRS
     tier: storage.AccessTier = storage.AccessTier.HOT
@@ -97,25 +106,66 @@ class StorageAccountConfig(BaseModel):
     model_config = ConfigDict(arbitrary_types_allowed=True, extra="forbid")
 
 
+def _ensure_unique_names(accounts: list[StorageAccountConfig]) -> list[StorageAccountConfig]:
+    """Reject storage accounts whose Pulumi resource names would collide.
+
+    An account's Pulumi names come from its `name`, or from the stack's workload name when
+    `name` is omitted, so names must be unique and only one account may omit `name`.
+    """
+    counts = Counter(account.name for account in accounts)
+    if counts[None] > 1:
+        raise ValueError("Only one storage account may omit `name`; give the others unique names.")
+    duplicates = sorted(name for name, count in counts.items() if name and count > 1)
+    if duplicates:
+        raise ValueError(f"Storage account names must be unique, duplicated: {duplicates}")
+    return accounts
+
+
+UniqueStorageAccountConfigs = Annotated[
+    list[StorageAccountConfig], AfterValidator(_ensure_unique_names)
+]
+"""A list of storage account configs whose Pulumi resource names cannot collide."""
+
+
 class StorageAccount(pulumi.ComponentResource):
+    """Azure storage account with opinionated defaults.
+
+    The component is named `st-{config.name}`, or `st-{workload_name}` when `config.name` is
+    omitted, so several accounts can live under the same parent as long as their names differ.
+
+    Args:
+        legacy_alias: Earlier versions named every component `st-{workload_name}`. When true, a
+            named account aliases that name so a stack deployed with a single account keeps its
+            state. Pulumi lets only one resource claim an alias, so pass `False` when creating
+            several accounts under the same parent.
+    """
+
     def __init__(
         self,
         stack: AzureStack,
         config: StorageAccountConfig,
         opts: pulumi.ResourceOptions | None = None,
+        *,
+        legacy_alias: bool = True,
     ) -> None:
         self.config: StorageAccountConfig = config
         self.stack: AzureStack = stack
 
-        # Alias keeps Pulumi state continuous for stacks deployed before the
-        # ComponentResource name was derived from `config.name`. Without it,
-        # the URN change cascades to every child resource and triggers replace.
-        legacy_alias = pulumi.Alias(name=f"st-{self.stack.workload_name}")
+        # Only the component's own URN depends on this name: child URNs carry the parent's
+        # type, not its name, and child names are built from `config.name` and the stack.
+        component_name = f"st-{self.config.name or self.stack.workload_name}"
+        previous_name = f"st-{self.stack.workload_name}"
+        component_opts = opts
+        if legacy_alias and component_name != previous_name:
+            component_opts = pulumi.ResourceOptions.merge(
+                opts, pulumi.ResourceOptions(aliases=[pulumi.Alias(name=previous_name)])
+            )
+
         super().__init__(
             "Graviton:az_storage:StorageAccount",
-            name=f"st-{self.config.name}",
+            name=component_name,
             props=None,
-            opts=pulumi.ResourceOptions.merge(opts, pulumi.ResourceOptions(aliases=[legacy_alias])),
+            opts=component_opts,
         )
         self._opts: pulumi.ResourceOptions = pulumi.ResourceOptions.merge(
             opts1=opts, opts2=pulumi.ResourceOptions(parent=self)

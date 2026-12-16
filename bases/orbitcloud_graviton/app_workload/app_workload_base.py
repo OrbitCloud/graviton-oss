@@ -16,7 +16,7 @@ from orbitcloud_graviton.az_app.outputs import ContainerAppEnvOutput
 from orbitcloud_graviton.az_app.secrets import InlineSecret, Secret
 from orbitcloud_graviton.az_appconfig import AppConfiguration, AppConfigurationConfig
 from orbitcloud_graviton.az_iam import IamAssignmentConfig
-from orbitcloud_graviton.az_storage import StorageAccount, StorageAccountConfig
+from orbitcloud_graviton.az_storage import StorageAccount, UniqueStorageAccountConfigs
 from orbitcloud_graviton.entra import EntraApp, EntraAppConfig
 from orbitcloud_graviton.pulumi_lib import (
     AzureStack,
@@ -32,7 +32,7 @@ class AppWorkloadConfig(PulumiConfig):
     apps: list[ContainerAppConfig] | None = None
     jobs: list[ContainerAppJobConfig] | None = None
     app_config: AppConfigurationConfig | None = None
-    storage_accounts: list[StorageAccountConfig] | None = None
+    storage_accounts: UniqueStorageAccountConfigs | None = None
     search_service: SearchServiceConfig | None = None
     oauth_app: EntraAppConfig | None = None
     http_routes: list[HttpRouteConfigModel] | None = None
@@ -83,11 +83,13 @@ def deploy() -> None:
     ##########################################
     # Storage Accounts
     ##########################################
-    for st in config.storage_accounts or []:
+    storage_accounts = config.storage_accounts or []
+    for st in storage_accounts:
         _st = StorageAccount(
             stack=stack.model_copy(update={"exports_prefix": st.name}),
             config=st,
             opts=opts,
+            legacy_alias=len(storage_accounts) == 1,
         )
         app_secrets.extend(
             [

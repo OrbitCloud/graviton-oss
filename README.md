@@ -64,8 +64,12 @@ from the [Conventional Commits](https://www.conventionalcommits.org/) merged to 
 1. Merge PRs to `main` with conventional commit messages (squashing several commits
    uses the PR title, so give the PR a conventional title too).
 2. The Release Please workflow keeps one release PR open, `chore(main): release X.Y.Z`.
-   It bumps `VERSION` and the version in `pyproject.toml`, adds the release notes
-   to `CHANGELOG.md`, and updates itself as more commits land on `main`.
+   It bumps `VERSION` and the version in `pyproject.toml` and adds the release notes
+   to `CHANGELOG.md`. It is rebuilt on top of `main` only when its release notes
+   change, e.g. after a new `feat`, `fix`, `perf` or `refactor` commit, so other
+   commits (such as Dependabot's `build(deps)` bumps) can leave it behind `main`.
+   `main` requires PRs to be up to date: if the release PR is out of date, use
+   "Update branch" (or wait for the next releasable commit) before merging.
 3. Merge the release PR to release: Release Please tags `vX.Y.Z` and publishes the
    GitHub release, and the workflow adds an `X.Y.Z` tag on the same commit. Pin
    either tag (`tag = "X.Y.Z"` in a uv git source, `@vX.Y.Z` in a pip URL).

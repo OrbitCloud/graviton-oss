@@ -5,9 +5,20 @@ updates:
     schedule:
       interval: "daily"
       time: "09:00"
+    # One PR for all action bumps instead of one per action.
+    groups:
+      github-actions:
+        patterns: ["*"]
 
   - package-ecosystem: uv
     directory: "/"
     schedule:
       interval: daily
       time: "09:00"
+    # Minor and patch bumps land together in one PR, so they don't queue behind
+    # Dependabot's limit of 5 open PRs. Major bumps still get a PR each, and so does
+    # pulumiverse-acme: it is still 0.x, and its minors have broken acme_ssl before.
+    groups:
+      python-minor-patch:
+        update-types: ["minor", "patch"]
+        exclude-patterns: ["pulumiverse-acme"]

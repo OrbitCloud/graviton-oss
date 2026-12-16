@@ -7,7 +7,7 @@ import pulumi
 from pulumi_azure_native import fabric
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from orbitcloud_graviton.az_lib import fmt_name, resource_namer
+from orbitcloud_graviton.az_lib import resource_namer
 from orbitcloud_graviton.pulumi_lib import AzureStack
 
 # Azure's rule for Microsoft.Fabric/capacities names: 3-63 lowercase letters and
@@ -36,7 +36,8 @@ class FabricCapacitySku(StrEnum):
 class FabricCapacityConfig(BaseModel):
     # Workload part of the generated name. Hyphens are dropped, because Azure
     # does not allow them in capacity names; so are separators in the stack's
-    # workload name and env.
+    # workload name and env. Envs that differ only by separators ("dev-1",
+    # "dev1") therefore get the same capacity name for the same workload.
     name: str | None = Field(default=None, pattern=r"^[A-Za-z0-9]+(-[A-Za-z0-9]+)*$")
     sku: FabricCapacitySku = FabricCapacitySku.F2
 
@@ -100,14 +101,17 @@ class FabricCapacity(pulumi.ComponentResource):
         return self.capacity.id
 
     def _capacity_name(self) -> str:
-        # az_lib's rule for alphanumeric names (AzureResourceMetadata.autoname):
-        # separators are dropped from every segment. The region segment stays the
-        # stack's, so a location override can be any Fabric region and doesn't
-        # rename (recreate) an existing capacity.
+        # resource_namer drops hyphens from the workload by title-casing each word
+        # (which is also how "ß" becomes "ss"), but passes the env through as is.
+        # Turn the workload's other separators into hyphens so they go the same
+        # way, and drop the env's. A name without separators goes through exactly
+        # what stack.name_for did, so names that were valid before don't change.
+        # The region segment stays the stack's, also with a location override.
+        workload_name = re.sub(r"[\s._/:]", "-", self.config.name or self.stack.workload_name)
         return resource_namer(
             resource_type=fabric.FabricCapacity,
-            workload_name=fmt_name(v=self.config.name or self.stack.workload_name, sep=""),
-            env=fmt_name(v=self.stack.env, sep=""),
+            workload_name=workload_name,
+            env=re.sub(r"[\s\-._/:]", "", self.stack.env),
             location=self.stack.location,
         )
 

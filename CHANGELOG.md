@@ -1,3 +1,9 @@
+## v0.100.1 (2026-12-16)
+
+### Fix
+
+- **az_storage**: give each storage account its own Pulumi resource name (#245)
+
 ## v0.100.0 (2026-12-16)
 
 ### Feat

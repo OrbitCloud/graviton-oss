@@ -1,0 +1,892 @@
+{
+  "app_workload-named": {
+    "exports": [
+      "alpha_storage_account",
+      "app",
+      "app",
+      "stack"
+    ],
+    "resources": [
+      {
+        "parent": "azure-native:resources:ResourceGroup$Graviton:ContainerApp$azure-native:app:ContainerApp::app-api-test-neu-01",
+        "urn": "azure-native:resources:ResourceGroup$Graviton:ContainerApp$azure-native:app:ContainerApp$azure-native:authorization:RoleAssignment::iam-app-api-test-neu-01-storage-blob-data-contributor-test-neu-01"
+      },
+      {
+        "parent": "azure-native:resources:ResourceGroup$Graviton:ContainerApp$azure-native:app:ContainerApp::app-api-test-neu-01",
+        "urn": "azure-native:resources:ResourceGroup$Graviton:ContainerApp$azure-native:app:ContainerApp$azure-native:authorization:RoleAssignment::iam-app-api-test-neu-01-storage-queue-data-contributor-test-neu-01"
+      },
+      {
+        "parent": "azure-native:resources:ResourceGroup$Graviton:ContainerApp$azure-native:app:ContainerApp::app-api-test-neu-01",
+        "urn": "azure-native:resources:ResourceGroup$Graviton:ContainerApp$azure-native:app:ContainerApp$azure-native:authorization:RoleAssignment::iam-app-api-test-neu-01-storage-table-data-contributor-test-neu-01"
+      },
+      {
+        "parent": "azure-native:resources:ResourceGroup$Graviton:ContainerApp::containerapp-api-test",
+        "secret_refs": [
+          "blob-endpoint",
+          "queue-endpoint"
+        ],
+        "secrets": [
+          "blob-endpoint",
+          "file-endpoint",
+          "queue-endpoint",
+          "tables-endpoint"
+        ],
+        "urn": "azure-native:resources:ResourceGroup$Graviton:ContainerApp$azure-native:app:ContainerApp::app-api-test-neu-01"
+      },
+      {
+        "parent": "azure-native:resources:ResourceGroup$Graviton:ContainerApp$azure-native:app:Job::app-worker-test-neu-01",
+        "urn": "azure-native:resources:ResourceGroup$Graviton:ContainerApp$azure-native:app:Job$azure-native:authorization:RoleAssignment::iam-app-worker-test-neu-01-storage-blob-data-contributor-test-neu-01"
+      },
+      {
+        "parent": "azure-native:resources:ResourceGroup$Graviton:ContainerApp$azure-native:app:Job::app-worker-test-neu-01",
+        "urn": "azure-native:resources:ResourceGroup$Graviton:ContainerApp$azure-native:app:Job$azure-native:authorization:RoleAssignment::iam-app-worker-test-neu-01-storage-queue-data-contributor-test-neu-01"
+      },
+      {
+        "parent": "azure-native:resources:ResourceGroup$Graviton:ContainerApp$azure-native:app:Job::app-worker-test-neu-01",
+        "urn": "azure-native:resources:ResourceGroup$Graviton:ContainerApp$azure-native:app:Job$azure-native:authorization:RoleAssignment::iam-app-worker-test-neu-01-storage-table-data-contributor-test-neu-01"
+      },
+      {
+        "parent": "azure-native:resources:ResourceGroup$Graviton:ContainerApp::containerapp-worker-test",
+        "secret_refs": [
+          "tables-endpoint"
+        ],
+        "secrets": [
+          "blob-endpoint",
+          "file-endpoint",
+          "queue-endpoint",
+          "tables-endpoint"
+        ],
+        "urn": "azure-native:resources:ResourceGroup$Graviton:ContainerApp$azure-native:app:Job::app-worker-test-neu-01"
+      },
+      {
+        "parent": "azure-native:resources:ResourceGroup::rg-workload-test-neu-01",
+        "urn": "azure-native:resources:ResourceGroup$Graviton:ContainerApp::containerapp-api-test"
+      },
+      {
+        "parent": "azure-native:resources:ResourceGroup::rg-workload-test-neu-01",
+        "urn": "azure-native:resources:ResourceGroup$Graviton:ContainerApp::containerapp-worker-test"
+      },
+      {
+        "parent": "azure-native:resources:ResourceGroup$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount::stalphatestneu01",
+        "urn": "azure-native:resources:ResourceGroup$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount$azure-native:storage:BlobContainer::stctr-data-test-neu-01"
+      },
+      {
+        "parent": "azure-native:resources:ResourceGroup$Graviton:az_storage:StorageAccount::st-alpha",
+        "urn": "azure-native:resources:ResourceGroup$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount::stalphatestneu01"
+      },
+      {
+        "aliases": [
+          "st-workload"
+        ],
+        "parent": "azure-native:resources:ResourceGroup::rg-workload-test-neu-01",
+        "urn": "azure-native:resources:ResourceGroup$Graviton:az_storage:StorageAccount::st-alpha"
+      },
+      {
+        "parent": "pulumi:pulumi:Stack::mock-project-stack",
+        "urn": "azure-native:resources:ResourceGroup::rg-workload-test-neu-01"
+      }
+    ]
+  },
+  "app_workload-unnamed": {
+    "exports": [
+      "app",
+      "app",
+      "stack",
+      "storage_account"
+    ],
+    "resources": [
+      {
+        "parent": "azure-native:resources:ResourceGroup$Graviton:ContainerApp$azure-native:app:ContainerApp::app-api-test-neu-01",
+        "urn": "azure-native:resources:ResourceGroup$Graviton:ContainerApp$azure-native:app:ContainerApp$azure-native:authorization:RoleAssignment::iam-app-api-test-neu-01-storage-blob-data-contributor-test-neu-01"
+      },
+      {
+        "parent": "azure-native:resources:ResourceGroup$Graviton:ContainerApp$azure-native:app:ContainerApp::app-api-test-neu-01",
+        "urn": "azure-native:resources:ResourceGroup$Graviton:ContainerApp$azure-native:app:ContainerApp$azure-native:authorization:RoleAssignment::iam-app-api-test-neu-01-storage-queue-data-contributor-test-neu-01"
+      },
+      {
+        "parent": "azure-native:resources:ResourceGroup$Graviton:ContainerApp$azure-native:app:ContainerApp::app-api-test-neu-01",
+        "urn": "azure-native:resources:ResourceGroup$Graviton:ContainerApp$azure-native:app:ContainerApp$azure-native:authorization:RoleAssignment::iam-app-api-test-neu-01-storage-table-data-contributor-test-neu-01"
+      },
+      {
+        "parent": "azure-native:resources:ResourceGroup$Graviton:ContainerApp::containerapp-api-test",
+        "secret_refs": [
+          "blob-endpoint",
+          "queue-endpoint"
+        ],
+        "secrets": [
+          "blob-endpoint",
+          "file-endpoint",
+          "queue-endpoint",
+          "tables-endpoint"
+        ],
+        "urn": "azure-native:resources:ResourceGroup$Graviton:ContainerApp$azure-native:app:ContainerApp::app-api-test-neu-01"
+      },
+      {
+        "parent": "azure-native:resources:ResourceGroup$Graviton:ContainerApp$azure-native:app:Job::app-worker-test-neu-01",
+        "urn": "azure-native:resources:ResourceGroup$Graviton:ContainerApp$azure-native:app:Job$azure-native:authorization:RoleAssignment::iam-app-worker-test-neu-01-storage-blob-data-contributor-test-neu-01"
+      },
+      {
+        "parent": "azure-native:resources:ResourceGroup$Graviton:ContainerApp$azure-native:app:Job::app-worker-test-neu-01",
+        "urn": "azure-native:resources:ResourceGroup$Graviton:ContainerApp$azure-native:app:Job$azure-native:authorization:RoleAssignment::iam-app-worker-test-neu-01-storage-queue-data-contributor-test-neu-01"
+      },
+      {
+        "parent": "azure-native:resources:ResourceGroup$Graviton:ContainerApp$azure-native:app:Job::app-worker-test-neu-01",
+        "urn": "azure-native:resources:ResourceGroup$Graviton:ContainerApp$azure-native:app:Job$azure-native:authorization:RoleAssignment::iam-app-worker-test-neu-01-storage-table-data-contributor-test-neu-01"
+      },
+      {
+        "parent": "azure-native:resources:ResourceGroup$Graviton:ContainerApp::containerapp-worker-test",
+        "secret_refs": [
+          "tables-endpoint"
+        ],
+        "secrets": [
+          "blob-endpoint",
+          "file-endpoint",
+          "queue-endpoint",
+          "tables-endpoint"
+        ],
+        "urn": "azure-native:resources:ResourceGroup$Graviton:ContainerApp$azure-native:app:Job::app-worker-test-neu-01"
+      },
+      {
+        "parent": "azure-native:resources:ResourceGroup::rg-workload-test-neu-01",
+        "urn": "azure-native:resources:ResourceGroup$Graviton:ContainerApp::containerapp-api-test"
+      },
+      {
+        "parent": "azure-native:resources:ResourceGroup::rg-workload-test-neu-01",
+        "urn": "azure-native:resources:ResourceGroup$Graviton:ContainerApp::containerapp-worker-test"
+      },
+      {
+        "parent": "azure-native:resources:ResourceGroup$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount::stworkloadtestneu01",
+        "urn": "azure-native:resources:ResourceGroup$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount$azure-native:storage:BlobContainer::stctr-data-test-neu-01"
+      },
+      {
+        "parent": "azure-native:resources:ResourceGroup$Graviton:az_storage:StorageAccount::st-workload",
+        "urn": "azure-native:resources:ResourceGroup$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount::stworkloadtestneu01"
+      },
+      {
+        "parent": "azure-native:resources:ResourceGroup::rg-workload-test-neu-01",
+        "urn": "azure-native:resources:ResourceGroup$Graviton:az_storage:StorageAccount::st-workload"
+      },
+      {
+        "parent": "pulumi:pulumi:Stack::mock-project-stack",
+        "urn": "azure-native:resources:ResourceGroup::rg-workload-test-neu-01"
+      }
+    ]
+  },
+  "app_zone-named": {
+    "exports": [
+      "app_insights",
+      "cae_storage_data_storage_account",
+      "containerapp_env",
+      "keyvault",
+      "log_workspace",
+      "stack",
+      "storage_account"
+    ],
+    "resources": [
+      {
+        "parent": "azure-native:resources:ResourceGroup$Graviton:az_app:ContainerAppEnv$azure-native:app:ManagedEnvironment$Graviton:az_storage:StorageAccount::st-stcaedatatest001",
+        "urn": "azure-native:resources:ResourceGroup$Graviton:az_app:ContainerAppEnv$azure-native:app:ManagedEnvironment$Graviton:az_storage:StorageAccount$azure-native:storage:FileServiceProperties::stfsp-workload-test-neu-01"
+      },
+      {
+        "parent": "azure-native:resources:ResourceGroup$Graviton:az_app:ContainerAppEnv$azure-native:app:ManagedEnvironment$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount::ststcaedatatest001testneu01",
+        "urn": "azure-native:resources:ResourceGroup$Graviton:az_app:ContainerAppEnv$azure-native:app:ManagedEnvironment$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount$azure-native:storage:FileShare::stfs-s1-test-neu-01"
+      },
+      {
+        "parent": "azure-native:resources:ResourceGroup$Graviton:az_app:ContainerAppEnv$azure-native:app:ManagedEnvironment$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount::ststcaedatatest001testneu01",
+        "urn": "azure-native:resources:ResourceGroup$Graviton:az_app:ContainerAppEnv$azure-native:app:ManagedEnvironment$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount$azure-native:storage:FileShare::stfs-s2-test-neu-01"
+      },
+      {
+        "parent": "azure-native:resources:ResourceGroup$Graviton:az_app:ContainerAppEnv$azure-native:app:ManagedEnvironment$Graviton:az_storage:StorageAccount::st-stcaedatatest001",
+        "urn": "azure-native:resources:ResourceGroup$Graviton:az_app:ContainerAppEnv$azure-native:app:ManagedEnvironment$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount::ststcaedatatest001testneu01"
+      },
+      {
+        "aliases": [
+          "st-workload"
+        ],
+        "parent": "azure-native:resources:ResourceGroup$Graviton:az_app:ContainerAppEnv$azure-native:app:ManagedEnvironment::cae-workload-test-neu-01",
+        "urn": "azure-native:resources:ResourceGroup$Graviton:az_app:ContainerAppEnv$azure-native:app:ManagedEnvironment$Graviton:az_storage:StorageAccount::st-stcaedatatest001"
+      },
+      {
+        "parent": "azure-native:resources:ResourceGroup$Graviton:az_app:ContainerAppEnv$azure-native:app:ManagedEnvironment::cae-workload-test-neu-01",
+        "urn": "azure-native:resources:ResourceGroup$Graviton:az_app:ContainerAppEnv$azure-native:app:ManagedEnvironment$azure-native:app:ManagedEnvironmentsStorage::caest-data-s1"
+      },
+      {
+        "parent": "azure-native:resources:ResourceGroup$Graviton:az_app:ContainerAppEnv$azure-native:app:ManagedEnvironment::cae-workload-test-neu-01",
+        "urn": "azure-native:resources:ResourceGroup$Graviton:az_app:ContainerAppEnv$azure-native:app:ManagedEnvironment$azure-native:app:ManagedEnvironmentsStorage::caest-data-s2"
+      },
+      {
+        "parent": "azure-native:resources:ResourceGroup$Graviton:az_app:ContainerAppEnv$azure-native:app:ManagedEnvironment::cae-workload-test-neu-01",
+        "urn": "azure-native:resources:ResourceGroup$Graviton:az_app:ContainerAppEnv$azure-native:app:ManagedEnvironment$azure-native:monitor:DiagnosticSetting::diag-cae-workload-test-neu-01"
+      },
+      {
+        "parent": "azure-native:resources:ResourceGroup$Graviton:az_app:ContainerAppEnv::cae-workload",
+        "urn": "azure-native:resources:ResourceGroup$Graviton:az_app:ContainerAppEnv$azure-native:app:ManagedEnvironment::cae-workload-test-neu-01"
+      },
+      {
+        "parent": "azure-native:resources:ResourceGroup::rg-workload-test-neu-01",
+        "urn": "azure-native:resources:ResourceGroup$Graviton:az_app:ContainerAppEnv::cae-workload"
+      },
+      {
+        "parent": "azure-native:resources:ResourceGroup$Graviton:az_keyvault:KeyVault$azure-native:keyvault:Vault::KvWorkloadTestNeu01",
+        "urn": "azure-native:resources:ResourceGroup$Graviton:az_keyvault:KeyVault$azure-native:keyvault:Vault$azure-native:monitor:DiagnosticSetting::diag-KvWorkloadTestNeu01"
+      },
+      {
+        "parent": "azure-native:resources:ResourceGroup$Graviton:az_keyvault:KeyVault::kv-workload",
+        "urn": "azure-native:resources:ResourceGroup$Graviton:az_keyvault:KeyVault$azure-native:keyvault:Vault::KvWorkloadTestNeu01"
+      },
+      {
+        "parent": "azure-native:resources:ResourceGroup::rg-workload-test-neu-01",
+        "urn": "azure-native:resources:ResourceGroup$Graviton:az_keyvault:KeyVault::kv-workload"
+      },
+      {
+        "parent": "azure-native:resources:ResourceGroup$Graviton:az_storage:StorageAccount::st-alpha",
+        "urn": "azure-native:resources:ResourceGroup$Graviton:az_storage:StorageAccount$azure-native:storage:FileServiceProperties::stfsp-workload-test-neu-01"
+      },
+      {
+        "parent": "azure-native:resources:ResourceGroup$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount::stalphatestneu01",
+        "urn": "azure-native:resources:ResourceGroup$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount$azure-native:storage:BlobContainer::stctr-data-test-neu-01"
+      },
+      {
+        "parent": "azure-native:resources:ResourceGroup$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount::stalphatestneu01",
+        "urn": "azure-native:resources:ResourceGroup$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount$azure-native:storage:BlobContainer::stctr-logs-test-neu-01"
+      },
+      {
+        "parent": "azure-native:resources:ResourceGroup$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount::stalphatestneu01",
+        "urn": "azure-native:resources:ResourceGroup$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount$azure-native:storage:FileShare::stfs-backup-test-neu-01"
+      },
+      {
+        "parent": "azure-native:resources:ResourceGroup$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount::stalphatestneu01",
+        "urn": "azure-native:resources:ResourceGroup$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount$azure-native:storage:FileShare::stfs-share-test-neu-01"
+      },
+      {
+        "parent": "azure-native:resources:ResourceGroup$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount::stalphatestneu01",
+        "urn": "azure-native:resources:ResourceGroup$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount$azure-native:storage:LocalUser::sftp-data-bob"
+      },
+      {
+        "parent": "azure-native:resources:ResourceGroup$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount::stalphatestneu01",
+        "urn": "azure-native:resources:ResourceGroup$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount$azure-native:storage:LocalUser::sftp-logs-bob"
+      },
+      {
+        "parent": "azure-native:resources:ResourceGroup$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount::stalphatestneu01",
+        "urn": "azure-native:resources:ResourceGroup$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount$azure-native:storage:Queue::stq-tasks-test-neu-01"
+      },
+      {
+        "parent": "azure-native:resources:ResourceGroup$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount::stalphatestneu01",
+        "urn": "azure-native:resources:ResourceGroup$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount$azure-native:storage:Table::sttbl-events-test-neu-01"
+      },
+      {
+        "parent": "azure-native:resources:ResourceGroup$Graviton:az_storage:StorageAccount::st-alpha",
+        "urn": "azure-native:resources:ResourceGroup$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount::stalphatestneu01"
+      },
+      {
+        "aliases": [
+          "st-workload"
+        ],
+        "parent": "azure-native:resources:ResourceGroup::rg-workload-test-neu-01",
+        "urn": "azure-native:resources:ResourceGroup$Graviton:az_storage:StorageAccount::st-alpha"
+      },
+      {
+        "parent": "azure-native:resources:ResourceGroup::rg-workload-test-neu-01",
+        "urn": "azure-native:resources:ResourceGroup$azure-native:applicationinsights:Component::appi-workload-test-neu-01"
+      },
+      {
+        "parent": "azure-native:resources:ResourceGroup::rg-workload-test-neu-01",
+        "urn": "azure-native:resources:ResourceGroup$azure-native:operationalinsights:Workspace::log-workload-test-neu-01"
+      },
+      {
+        "parent": "pulumi:pulumi:Stack::mock-project-stack",
+        "urn": "azure-native:resources:ResourceGroup::rg-workload-test-neu-01"
+      }
+    ]
+  },
+  "app_zone-unnamed": {
+    "exports": [
+      "app_insights",
+      "cae_storage_data_storage_account",
+      "containerapp_env",
+      "keyvault",
+      "log_workspace",
+      "stack",
+      "storage_account"
+    ],
+    "resources": [
+      {
+        "parent": "azure-native:resources:ResourceGroup$Graviton:az_app:ContainerAppEnv$azure-native:app:ManagedEnvironment$Graviton:az_storage:StorageAccount::st-stcaedatatest001",
+        "urn": "azure-native:resources:ResourceGroup$Graviton:az_app:ContainerAppEnv$azure-native:app:ManagedEnvironment$Graviton:az_storage:StorageAccount$azure-native:storage:FileServiceProperties::stfsp-workload-test-neu-01"
+      },
+      {
+        "parent": "azure-native:resources:ResourceGroup$Graviton:az_app:ContainerAppEnv$azure-native:app:ManagedEnvironment$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount::ststcaedatatest001testneu01",
+        "urn": "azure-native:resources:ResourceGroup$Graviton:az_app:ContainerAppEnv$azure-native:app:ManagedEnvironment$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount$azure-native:storage:FileShare::stfs-s1-test-neu-01"
+      },
+      {
+        "parent": "azure-native:resources:ResourceGroup$Graviton:az_app:ContainerAppEnv$azure-native:app:ManagedEnvironment$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount::ststcaedatatest001testneu01",
+        "urn": "azure-native:resources:ResourceGroup$Graviton:az_app:ContainerAppEnv$azure-native:app:ManagedEnvironment$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount$azure-native:storage:FileShare::stfs-s2-test-neu-01"
+      },
+      {
+        "parent": "azure-native:resources:ResourceGroup$Graviton:az_app:ContainerAppEnv$azure-native:app:ManagedEnvironment$Graviton:az_storage:StorageAccount::st-stcaedatatest001",
+        "urn": "azure-native:resources:ResourceGroup$Graviton:az_app:ContainerAppEnv$azure-native:app:ManagedEnvironment$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount::ststcaedatatest001testneu01"
+      },
+      {
+        "aliases": [
+          "st-workload"
+        ],
+        "parent": "azure-native:resources:ResourceGroup$Graviton:az_app:ContainerAppEnv$azure-native:app:ManagedEnvironment::cae-workload-test-neu-01",
+        "urn": "azure-native:resources:ResourceGroup$Graviton:az_app:ContainerAppEnv$azure-native:app:ManagedEnvironment$Graviton:az_storage:StorageAccount::st-stcaedatatest001"
+      },
+      {
+        "parent": "azure-native:resources:ResourceGroup$Graviton:az_app:ContainerAppEnv$azure-native:app:ManagedEnvironment::cae-workload-test-neu-01",
+        "urn": "azure-native:resources:ResourceGroup$Graviton:az_app:ContainerAppEnv$azure-native:app:ManagedEnvironment$azure-native:app:ManagedEnvironmentsStorage::caest-data-s1"
+      },
+      {
+        "parent": "azure-native:resources:ResourceGroup$Graviton:az_app:ContainerAppEnv$azure-native:app:ManagedEnvironment::cae-workload-test-neu-01",
+        "urn": "azure-native:resources:ResourceGroup$Graviton:az_app:ContainerAppEnv$azure-native:app:ManagedEnvironment$azure-native:app:ManagedEnvironmentsStorage::caest-data-s2"
+      },
+      {
+        "parent": "azure-native:resources:ResourceGroup$Graviton:az_app:ContainerAppEnv$azure-native:app:ManagedEnvironment::cae-workload-test-neu-01",
+        "urn": "azure-native:resources:ResourceGroup$Graviton:az_app:ContainerAppEnv$azure-native:app:ManagedEnvironment$azure-native:monitor:DiagnosticSetting::diag-cae-workload-test-neu-01"
+      },
+      {
+        "parent": "azure-native:resources:ResourceGroup$Graviton:az_app:ContainerAppEnv::cae-workload",
+        "urn": "azure-native:resources:ResourceGroup$Graviton:az_app:ContainerAppEnv$azure-native:app:ManagedEnvironment::cae-workload-test-neu-01"
+      },
+      {
+        "parent": "azure-native:resources:ResourceGroup::rg-workload-test-neu-01",
+        "urn": "azure-native:resources:ResourceGroup$Graviton:az_app:ContainerAppEnv::cae-workload"
+      },
+      {
+        "parent": "azure-native:resources:ResourceGroup$Graviton:az_keyvault:KeyVault$azure-native:keyvault:Vault::KvWorkloadTestNeu01",
+        "urn": "azure-native:resources:ResourceGroup$Graviton:az_keyvault:KeyVault$azure-native:keyvault:Vault$azure-native:monitor:DiagnosticSetting::diag-KvWorkloadTestNeu01"
+      },
+      {
+        "parent": "azure-native:resources:ResourceGroup$Graviton:az_keyvault:KeyVault::kv-workload",
+        "urn": "azure-native:resources:ResourceGroup$Graviton:az_keyvault:KeyVault$azure-native:keyvault:Vault::KvWorkloadTestNeu01"
+      },
+      {
+        "parent": "azure-native:resources:ResourceGroup::rg-workload-test-neu-01",
+        "urn": "azure-native:resources:ResourceGroup$Graviton:az_keyvault:KeyVault::kv-workload"
+      },
+      {
+        "parent": "azure-native:resources:ResourceGroup$Graviton:az_storage:StorageAccount::st-workload",
+        "urn": "azure-native:resources:ResourceGroup$Graviton:az_storage:StorageAccount$azure-native:storage:FileServiceProperties::stfsp-workload-test-neu-01"
+      },
+      {
+        "parent": "azure-native:resources:ResourceGroup$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount::stworkloadtestneu01",
+        "urn": "azure-native:resources:ResourceGroup$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount$azure-native:storage:BlobContainer::stctr-data-test-neu-01"
+      },
+      {
+        "parent": "azure-native:resources:ResourceGroup$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount::stworkloadtestneu01",
+        "urn": "azure-native:resources:ResourceGroup$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount$azure-native:storage:BlobContainer::stctr-logs-test-neu-01"
+      },
+      {
+        "parent": "azure-native:resources:ResourceGroup$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount::stworkloadtestneu01",
+        "urn": "azure-native:resources:ResourceGroup$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount$azure-native:storage:FileShare::stfs-backup-test-neu-01"
+      },
+      {
+        "parent": "azure-native:resources:ResourceGroup$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount::stworkloadtestneu01",
+        "urn": "azure-native:resources:ResourceGroup$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount$azure-native:storage:FileShare::stfs-share-test-neu-01"
+      },
+      {
+        "parent": "azure-native:resources:ResourceGroup$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount::stworkloadtestneu01",
+        "urn": "azure-native:resources:ResourceGroup$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount$azure-native:storage:LocalUser::sftp-data-bob"
+      },
+      {
+        "parent": "azure-native:resources:ResourceGroup$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount::stworkloadtestneu01",
+        "urn": "azure-native:resources:ResourceGroup$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount$azure-native:storage:LocalUser::sftp-logs-bob"
+      },
+      {
+        "parent": "azure-native:resources:ResourceGroup$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount::stworkloadtestneu01",
+        "urn": "azure-native:resources:ResourceGroup$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount$azure-native:storage:Queue::stq-tasks-test-neu-01"
+      },
+      {
+        "parent": "azure-native:resources:ResourceGroup$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount::stworkloadtestneu01",
+        "urn": "azure-native:resources:ResourceGroup$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount$azure-native:storage:Table::sttbl-events-test-neu-01"
+      },
+      {
+        "parent": "azure-native:resources:ResourceGroup$Graviton:az_storage:StorageAccount::st-workload",
+        "urn": "azure-native:resources:ResourceGroup$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount::stworkloadtestneu01"
+      },
+      {
+        "parent": "azure-native:resources:ResourceGroup::rg-workload-test-neu-01",
+        "urn": "azure-native:resources:ResourceGroup$Graviton:az_storage:StorageAccount::st-workload"
+      },
+      {
+        "parent": "azure-native:resources:ResourceGroup::rg-workload-test-neu-01",
+        "urn": "azure-native:resources:ResourceGroup$azure-native:applicationinsights:Component::appi-workload-test-neu-01"
+      },
+      {
+        "parent": "azure-native:resources:ResourceGroup::rg-workload-test-neu-01",
+        "urn": "azure-native:resources:ResourceGroup$azure-native:operationalinsights:Workspace::log-workload-test-neu-01"
+      },
+      {
+        "parent": "pulumi:pulumi:Stack::mock-project-stack",
+        "urn": "azure-native:resources:ResourceGroup::rg-workload-test-neu-01"
+      }
+    ]
+  },
+  "container_app_env-one-storage-two-shares": {
+    "exports": [
+      "cae_storage_data_storage_account",
+      "containerapp_env"
+    ],
+    "resources": [
+      {
+        "parent": "Graviton:az_app:ContainerAppEnv$azure-native:app:ManagedEnvironment$Graviton:az_storage:StorageAccount::st-stcaedatatest001",
+        "urn": "Graviton:az_app:ContainerAppEnv$azure-native:app:ManagedEnvironment$Graviton:az_storage:StorageAccount$azure-native:storage:FileServiceProperties::stfsp-workload-test-neu-01"
+      },
+      {
+        "parent": "Graviton:az_app:ContainerAppEnv$azure-native:app:ManagedEnvironment$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount::ststcaedatatest001testneu01",
+        "urn": "Graviton:az_app:ContainerAppEnv$azure-native:app:ManagedEnvironment$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount$azure-native:storage:FileShare::stfs-s1-test-neu-01"
+      },
+      {
+        "parent": "Graviton:az_app:ContainerAppEnv$azure-native:app:ManagedEnvironment$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount::ststcaedatatest001testneu01",
+        "urn": "Graviton:az_app:ContainerAppEnv$azure-native:app:ManagedEnvironment$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount$azure-native:storage:FileShare::stfs-s2-test-neu-01"
+      },
+      {
+        "parent": "Graviton:az_app:ContainerAppEnv$azure-native:app:ManagedEnvironment$Graviton:az_storage:StorageAccount::st-stcaedatatest001",
+        "urn": "Graviton:az_app:ContainerAppEnv$azure-native:app:ManagedEnvironment$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount::ststcaedatatest001testneu01"
+      },
+      {
+        "aliases": [
+          "st-workload"
+        ],
+        "parent": "Graviton:az_app:ContainerAppEnv$azure-native:app:ManagedEnvironment::cae-workload-test-neu-01",
+        "urn": "Graviton:az_app:ContainerAppEnv$azure-native:app:ManagedEnvironment$Graviton:az_storage:StorageAccount::st-stcaedatatest001"
+      },
+      {
+        "parent": "Graviton:az_app:ContainerAppEnv$azure-native:app:ManagedEnvironment::cae-workload-test-neu-01",
+        "urn": "Graviton:az_app:ContainerAppEnv$azure-native:app:ManagedEnvironment$azure-native:app:ManagedEnvironmentsStorage::caest-data-s1"
+      },
+      {
+        "parent": "Graviton:az_app:ContainerAppEnv$azure-native:app:ManagedEnvironment::cae-workload-test-neu-01",
+        "urn": "Graviton:az_app:ContainerAppEnv$azure-native:app:ManagedEnvironment$azure-native:app:ManagedEnvironmentsStorage::caest-data-s2"
+      },
+      {
+        "parent": "Graviton:az_app:ContainerAppEnv::cae-workload",
+        "urn": "Graviton:az_app:ContainerAppEnv$azure-native:app:ManagedEnvironment::cae-workload-test-neu-01"
+      },
+      {
+        "parent": "pulumi:pulumi:Stack::mock-project-stack",
+        "urn": "Graviton:az_app:ContainerAppEnv::cae-workload"
+      },
+      {
+        "parent": "pulumi:pulumi:Stack::mock-project-stack",
+        "urn": "azure-native:resources:ResourceGroup::rg-workload-test-neu-01"
+      }
+    ]
+  },
+  "create_storage_accounts-named-premium": {
+    "exports": [
+      "storage_account"
+    ],
+    "resources": [
+      {
+        "parent": "pulumi:pulumi:Stack::mock-project-stack",
+        "urn": "azure-native:resources:ResourceGroup::rg-workload-test-neu-01"
+      },
+      {
+        "parent": "test:index:Parent$Graviton:az_storage:StorageAccount::st-alpha",
+        "urn": "test:index:Parent$Graviton:az_storage:StorageAccount$azure-native:storage:FileServiceProperties::stfsp-workload-test-neu-01"
+      },
+      {
+        "parent": "test:index:Parent$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount::stalphatestneu01",
+        "urn": "test:index:Parent$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount$azure-native:storage:BlobContainer::stctr-data-test-neu-01"
+      },
+      {
+        "parent": "test:index:Parent$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount::stalphatestneu01",
+        "urn": "test:index:Parent$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount$azure-native:storage:BlobContainer::stctr-logs-test-neu-01"
+      },
+      {
+        "parent": "test:index:Parent$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount::stalphatestneu01",
+        "urn": "test:index:Parent$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount$azure-native:storage:FileShare::stfs-backup-test-neu-01"
+      },
+      {
+        "parent": "test:index:Parent$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount::stalphatestneu01",
+        "urn": "test:index:Parent$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount$azure-native:storage:FileShare::stfs-share-test-neu-01"
+      },
+      {
+        "parent": "test:index:Parent$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount::stalphatestneu01",
+        "urn": "test:index:Parent$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount$azure-native:storage:LocalUser::sftp-data-bob"
+      },
+      {
+        "parent": "test:index:Parent$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount::stalphatestneu01",
+        "urn": "test:index:Parent$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount$azure-native:storage:LocalUser::sftp-logs-bob"
+      },
+      {
+        "parent": "test:index:Parent$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount::stalphatestneu01",
+        "urn": "test:index:Parent$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount$azure-native:storage:Queue::stq-tasks-test-neu-01"
+      },
+      {
+        "parent": "test:index:Parent$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount::stalphatestneu01",
+        "urn": "test:index:Parent$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount$azure-native:storage:Table::sttbl-events-test-neu-01"
+      },
+      {
+        "parent": "test:index:Parent$Graviton:az_storage:StorageAccount::st-alpha",
+        "urn": "test:index:Parent$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount::stalphatestneu01"
+      },
+      {
+        "aliases": [
+          "st-workload"
+        ],
+        "parent": "test:index:Parent::parent",
+        "urn": "test:index:Parent$Graviton:az_storage:StorageAccount::st-alpha"
+      },
+      {
+        "parent": "pulumi:pulumi:Stack::mock-project-stack",
+        "urn": "test:index:Parent::parent"
+      }
+    ]
+  },
+  "create_storage_accounts-unnamed-standard": {
+    "exports": [
+      "storage_account"
+    ],
+    "resources": [
+      {
+        "parent": "pulumi:pulumi:Stack::mock-project-stack",
+        "urn": "azure-native:resources:ResourceGroup::rg-workload-test-neu-01"
+      },
+      {
+        "parent": "test:index:Parent$Graviton:az_storage:StorageAccount::st-workload",
+        "urn": "test:index:Parent$Graviton:az_storage:StorageAccount$azure-native:storage:FileServiceProperties::stfsp-workload-test-neu-01"
+      },
+      {
+        "parent": "test:index:Parent$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount::stworkloadtestneu01",
+        "urn": "test:index:Parent$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount$azure-native:storage:BlobContainer::stctr-data-test-neu-01"
+      },
+      {
+        "parent": "test:index:Parent$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount::stworkloadtestneu01",
+        "urn": "test:index:Parent$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount$azure-native:storage:BlobContainer::stctr-logs-test-neu-01"
+      },
+      {
+        "parent": "test:index:Parent$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount::stworkloadtestneu01",
+        "urn": "test:index:Parent$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount$azure-native:storage:FileShare::stfs-backup-test-neu-01"
+      },
+      {
+        "parent": "test:index:Parent$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount::stworkloadtestneu01",
+        "urn": "test:index:Parent$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount$azure-native:storage:FileShare::stfs-share-test-neu-01"
+      },
+      {
+        "parent": "test:index:Parent$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount::stworkloadtestneu01",
+        "urn": "test:index:Parent$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount$azure-native:storage:LocalUser::sftp-data-bob"
+      },
+      {
+        "parent": "test:index:Parent$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount::stworkloadtestneu01",
+        "urn": "test:index:Parent$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount$azure-native:storage:LocalUser::sftp-logs-bob"
+      },
+      {
+        "parent": "test:index:Parent$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount::stworkloadtestneu01",
+        "urn": "test:index:Parent$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount$azure-native:storage:Queue::stq-tasks-test-neu-01"
+      },
+      {
+        "parent": "test:index:Parent$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount::stworkloadtestneu01",
+        "urn": "test:index:Parent$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount$azure-native:storage:Table::sttbl-events-test-neu-01"
+      },
+      {
+        "parent": "test:index:Parent$Graviton:az_storage:StorageAccount::st-workload",
+        "urn": "test:index:Parent$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount::stworkloadtestneu01"
+      },
+      {
+        "parent": "test:index:Parent::parent",
+        "urn": "test:index:Parent$Graviton:az_storage:StorageAccount::st-workload"
+      },
+      {
+        "parent": "pulumi:pulumi:Stack::mock-project-stack",
+        "urn": "test:index:Parent::parent"
+      }
+    ]
+  },
+  "datazone-named": {
+    "exports": [
+      "stack",
+      "storage_account"
+    ],
+    "resources": [
+      {
+        "parent": "azure-native:resources:ResourceGroup$Graviton:az_storage:StorageAccount::st-alpha",
+        "urn": "azure-native:resources:ResourceGroup$Graviton:az_storage:StorageAccount$azure-native:storage:FileServiceProperties::stfsp-workload-test-neu-01"
+      },
+      {
+        "parent": "azure-native:resources:ResourceGroup$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount::stalphatestneu01",
+        "urn": "azure-native:resources:ResourceGroup$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount$azure-native:storage:BlobContainer::stctr-data-test-neu-01"
+      },
+      {
+        "parent": "azure-native:resources:ResourceGroup$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount::stalphatestneu01",
+        "urn": "azure-native:resources:ResourceGroup$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount$azure-native:storage:BlobContainer::stctr-logs-test-neu-01"
+      },
+      {
+        "parent": "azure-native:resources:ResourceGroup$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount::stalphatestneu01",
+        "urn": "azure-native:resources:ResourceGroup$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount$azure-native:storage:FileShare::stfs-backup-test-neu-01"
+      },
+      {
+        "parent": "azure-native:resources:ResourceGroup$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount::stalphatestneu01",
+        "urn": "azure-native:resources:ResourceGroup$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount$azure-native:storage:FileShare::stfs-share-test-neu-01"
+      },
+      {
+        "parent": "azure-native:resources:ResourceGroup$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount::stalphatestneu01",
+        "urn": "azure-native:resources:ResourceGroup$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount$azure-native:storage:LocalUser::sftp-data-bob"
+      },
+      {
+        "parent": "azure-native:resources:ResourceGroup$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount::stalphatestneu01",
+        "urn": "azure-native:resources:ResourceGroup$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount$azure-native:storage:LocalUser::sftp-logs-bob"
+      },
+      {
+        "parent": "azure-native:resources:ResourceGroup$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount::stalphatestneu01",
+        "urn": "azure-native:resources:ResourceGroup$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount$azure-native:storage:Queue::stq-tasks-test-neu-01"
+      },
+      {
+        "parent": "azure-native:resources:ResourceGroup$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount::stalphatestneu01",
+        "urn": "azure-native:resources:ResourceGroup$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount$azure-native:storage:Table::sttbl-events-test-neu-01"
+      },
+      {
+        "parent": "azure-native:resources:ResourceGroup$Graviton:az_storage:StorageAccount::st-alpha",
+        "urn": "azure-native:resources:ResourceGroup$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount::stalphatestneu01"
+      },
+      {
+        "aliases": [
+          "st-workload"
+        ],
+        "parent": "azure-native:resources:ResourceGroup::rg-workload-test-neu-01",
+        "urn": "azure-native:resources:ResourceGroup$Graviton:az_storage:StorageAccount::st-alpha"
+      },
+      {
+        "parent": "pulumi:pulumi:Stack::mock-project-stack",
+        "urn": "azure-native:resources:ResourceGroup::rg-workload-test-neu-01"
+      }
+    ]
+  },
+  "datazone-unnamed": {
+    "exports": [
+      "stack",
+      "storage_account"
+    ],
+    "resources": [
+      {
+        "parent": "azure-native:resources:ResourceGroup$Graviton:az_storage:StorageAccount::st-workload",
+        "urn": "azure-native:resources:ResourceGroup$Graviton:az_storage:StorageAccount$azure-native:storage:FileServiceProperties::stfsp-workload-test-neu-01"
+      },
+      {
+        "parent": "azure-native:resources:ResourceGroup$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount::stworkloadtestneu01",
+        "urn": "azure-native:resources:ResourceGroup$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount$azure-native:storage:BlobContainer::stctr-data-test-neu-01"
+      },
+      {
+        "parent": "azure-native:resources:ResourceGroup$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount::stworkloadtestneu01",
+        "urn": "azure-native:resources:ResourceGroup$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount$azure-native:storage:BlobContainer::stctr-logs-test-neu-01"
+      },
+      {
+        "parent": "azure-native:resources:ResourceGroup$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount::stworkloadtestneu01",
+        "urn": "azure-native:resources:ResourceGroup$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount$azure-native:storage:FileShare::stfs-backup-test-neu-01"
+      },
+      {
+        "parent": "azure-native:resources:ResourceGroup$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount::stworkloadtestneu01",
+        "urn": "azure-native:resources:ResourceGroup$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount$azure-native:storage:FileShare::stfs-share-test-neu-01"
+      },
+      {
+        "parent": "azure-native:resources:ResourceGroup$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount::stworkloadtestneu01",
+        "urn": "azure-native:resources:ResourceGroup$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount$azure-native:storage:LocalUser::sftp-data-bob"
+      },
+      {
+        "parent": "azure-native:resources:ResourceGroup$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount::stworkloadtestneu01",
+        "urn": "azure-native:resources:ResourceGroup$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount$azure-native:storage:LocalUser::sftp-logs-bob"
+      },
+      {
+        "parent": "azure-native:resources:ResourceGroup$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount::stworkloadtestneu01",
+        "urn": "azure-native:resources:ResourceGroup$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount$azure-native:storage:Queue::stq-tasks-test-neu-01"
+      },
+      {
+        "parent": "azure-native:resources:ResourceGroup$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount::stworkloadtestneu01",
+        "urn": "azure-native:resources:ResourceGroup$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount$azure-native:storage:Table::sttbl-events-test-neu-01"
+      },
+      {
+        "parent": "azure-native:resources:ResourceGroup$Graviton:az_storage:StorageAccount::st-workload",
+        "urn": "azure-native:resources:ResourceGroup$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount::stworkloadtestneu01"
+      },
+      {
+        "parent": "azure-native:resources:ResourceGroup::rg-workload-test-neu-01",
+        "urn": "azure-native:resources:ResourceGroup$Graviton:az_storage:StorageAccount::st-workload"
+      },
+      {
+        "parent": "pulumi:pulumi:Stack::mock-project-stack",
+        "urn": "azure-native:resources:ResourceGroup::rg-workload-test-neu-01"
+      }
+    ]
+  },
+  "storage_account-named-no-smb-defaults": {
+    "exports": [
+      "storage_account"
+    ],
+    "resources": [
+      {
+        "parent": "pulumi:pulumi:Stack::mock-project-stack",
+        "urn": "azure-native:resources:ResourceGroup::rg-workload-test-neu-01"
+      },
+      {
+        "parent": "test:index:Parent$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount::stalphatestneu01",
+        "urn": "test:index:Parent$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount$azure-native:storage:BlobContainer::stctr-data-test-neu-01"
+      },
+      {
+        "parent": "test:index:Parent$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount::stalphatestneu01",
+        "urn": "test:index:Parent$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount$azure-native:storage:BlobContainer::stctr-logs-test-neu-01"
+      },
+      {
+        "parent": "test:index:Parent$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount::stalphatestneu01",
+        "urn": "test:index:Parent$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount$azure-native:storage:FileShare::stfs-backup-test-neu-01"
+      },
+      {
+        "parent": "test:index:Parent$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount::stalphatestneu01",
+        "urn": "test:index:Parent$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount$azure-native:storage:FileShare::stfs-share-test-neu-01"
+      },
+      {
+        "parent": "test:index:Parent$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount::stalphatestneu01",
+        "urn": "test:index:Parent$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount$azure-native:storage:LocalUser::sftp-data-bob"
+      },
+      {
+        "parent": "test:index:Parent$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount::stalphatestneu01",
+        "urn": "test:index:Parent$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount$azure-native:storage:LocalUser::sftp-logs-bob"
+      },
+      {
+        "parent": "test:index:Parent$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount::stalphatestneu01",
+        "urn": "test:index:Parent$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount$azure-native:storage:Queue::stq-tasks-test-neu-01"
+      },
+      {
+        "parent": "test:index:Parent$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount::stalphatestneu01",
+        "urn": "test:index:Parent$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount$azure-native:storage:Table::sttbl-events-test-neu-01"
+      },
+      {
+        "parent": "test:index:Parent$Graviton:az_storage:StorageAccount::st-alpha",
+        "urn": "test:index:Parent$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount::stalphatestneu01"
+      },
+      {
+        "aliases": [
+          "st-workload"
+        ],
+        "parent": "test:index:Parent::parent",
+        "urn": "test:index:Parent$Graviton:az_storage:StorageAccount::st-alpha"
+      },
+      {
+        "parent": "pulumi:pulumi:Stack::mock-project-stack",
+        "urn": "test:index:Parent::parent"
+      }
+    ]
+  },
+  "storage_account-named-standard": {
+    "exports": [
+      "storage_account"
+    ],
+    "resources": [
+      {
+        "parent": "pulumi:pulumi:Stack::mock-project-stack",
+        "urn": "azure-native:resources:ResourceGroup::rg-workload-test-neu-01"
+      },
+      {
+        "parent": "test:index:Parent$Graviton:az_storage:StorageAccount::st-alpha",
+        "urn": "test:index:Parent$Graviton:az_storage:StorageAccount$azure-native:storage:FileServiceProperties::stfsp-workload-test-neu-01"
+      },
+      {
+        "parent": "test:index:Parent$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount::stalphatestneu01",
+        "urn": "test:index:Parent$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount$azure-native:storage:BlobContainer::stctr-data-test-neu-01"
+      },
+      {
+        "parent": "test:index:Parent$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount::stalphatestneu01",
+        "urn": "test:index:Parent$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount$azure-native:storage:BlobContainer::stctr-logs-test-neu-01"
+      },
+      {
+        "parent": "test:index:Parent$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount::stalphatestneu01",
+        "urn": "test:index:Parent$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount$azure-native:storage:FileShare::stfs-backup-test-neu-01"
+      },
+      {
+        "parent": "test:index:Parent$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount::stalphatestneu01",
+        "urn": "test:index:Parent$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount$azure-native:storage:FileShare::stfs-share-test-neu-01"
+      },
+      {
+        "parent": "test:index:Parent$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount::stalphatestneu01",
+        "urn": "test:index:Parent$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount$azure-native:storage:LocalUser::sftp-data-bob"
+      },
+      {
+        "parent": "test:index:Parent$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount::stalphatestneu01",
+        "urn": "test:index:Parent$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount$azure-native:storage:LocalUser::sftp-logs-bob"
+      },
+      {
+        "parent": "test:index:Parent$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount::stalphatestneu01",
+        "urn": "test:index:Parent$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount$azure-native:storage:Queue::stq-tasks-test-neu-01"
+      },
+      {
+        "parent": "test:index:Parent$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount::stalphatestneu01",
+        "urn": "test:index:Parent$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount$azure-native:storage:Table::sttbl-events-test-neu-01"
+      },
+      {
+        "parent": "test:index:Parent$Graviton:az_storage:StorageAccount::st-alpha",
+        "urn": "test:index:Parent$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount::stalphatestneu01"
+      },
+      {
+        "aliases": [
+          "st-workload"
+        ],
+        "parent": "test:index:Parent::parent",
+        "urn": "test:index:Parent$Graviton:az_storage:StorageAccount::st-alpha"
+      },
+      {
+        "parent": "pulumi:pulumi:Stack::mock-project-stack",
+        "urn": "test:index:Parent::parent"
+      }
+    ]
+  },
+  "storage_account-unnamed-premium": {
+    "exports": [
+      "storage_account"
+    ],
+    "resources": [
+      {
+        "parent": "pulumi:pulumi:Stack::mock-project-stack",
+        "urn": "azure-native:resources:ResourceGroup::rg-workload-test-neu-01"
+      },
+      {
+        "parent": "test:index:Parent$Graviton:az_storage:StorageAccount::st-workload",
+        "urn": "test:index:Parent$Graviton:az_storage:StorageAccount$azure-native:storage:FileServiceProperties::stfsp-workload-test-neu-01"
+      },
+      {
+        "parent": "test:index:Parent$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount::stworkloadtestneu01",
+        "urn": "test:index:Parent$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount$azure-native:storage:BlobContainer::stctr-data-test-neu-01"
+      },
+      {
+        "parent": "test:index:Parent$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount::stworkloadtestneu01",
+        "urn": "test:index:Parent$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount$azure-native:storage:BlobContainer::stctr-logs-test-neu-01"
+      },
+      {
+        "parent": "test:index:Parent$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount::stworkloadtestneu01",
+        "urn": "test:index:Parent$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount$azure-native:storage:FileShare::stfs-backup-test-neu-01"
+      },
+      {
+        "parent": "test:index:Parent$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount::stworkloadtestneu01",
+        "urn": "test:index:Parent$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount$azure-native:storage:FileShare::stfs-share-test-neu-01"
+      },
+      {
+        "parent": "test:index:Parent$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount::stworkloadtestneu01",
+        "urn": "test:index:Parent$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount$azure-native:storage:LocalUser::sftp-data-bob"
+      },
+      {
+        "parent": "test:index:Parent$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount::stworkloadtestneu01",
+        "urn": "test:index:Parent$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount$azure-native:storage:LocalUser::sftp-logs-bob"
+      },
+      {
+        "parent": "test:index:Parent$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount::stworkloadtestneu01",
+        "urn": "test:index:Parent$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount$azure-native:storage:Queue::stq-tasks-test-neu-01"
+      },
+      {
+        "parent": "test:index:Parent$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount::stworkloadtestneu01",
+        "urn": "test:index:Parent$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount$azure-native:storage:Table::sttbl-events-test-neu-01"
+      },
+      {
+        "parent": "test:index:Parent$Graviton:az_storage:StorageAccount::st-workload",
+        "urn": "test:index:Parent$Graviton:az_storage:StorageAccount$azure-native:storage:StorageAccount::stworkloadtestneu01"
+      },
+      {
+        "parent": "test:index:Parent::parent",
+        "urn": "test:index:Parent$Graviton:az_storage:StorageAccount::st-workload"
+      },
+      {
+        "parent": "pulumi:pulumi:Stack::mock-project-stack",
+        "urn": "test:index:Parent::parent"
+      }
+    ]
+  }
+}

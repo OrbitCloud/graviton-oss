@@ -2,45 +2,55 @@
 
 ## What was implemented
 
-### 1. Made `StorageAccountConfig.name` a required field (P0)
+### 1. One component name per storage account
 **File:** `components/orbitcloud_graviton/az_storage/storage_account.py`
 
-Changed `name: str | None = None` to `name: str`. This is a breaking change -- any config that previously omitted `name` will now fail validation with a clear Pydantic error.
+The `StorageAccount` component is named `st-{config.name}`, or `st-{workload_name}` when `config.name` is omitted. Before, every account was `st-{workload_name}`, so a second account under the same parent failed with a duplicate URN.
 
-### 2. Unique Pulumi ComponentResource names (P0)
-**File:** `components/orbitcloud_graviton/az_storage/storage_account.py`
+Only the component's own URN changes. Child URNs contain the parent's type chain, not its name, and child names come from `config.name` and the stack, so the Azure resources keep their URNs.
 
-Changed the `super().__init__` name parameter from `f"st-{self.stack.workload_name}"` to `f"st-{self.config.name}"`. This ensures each storage account gets a unique Pulumi resource name derived from its explicit config name, preventing duplicate resource name errors when provisioning multiple storage accounts.
+### 2. Safe upgrade for existing stacks
+**Files:** `storage_account.py`, `containerapp_env.py`, `bases/orbitcloud_graviton/{app_zone,datazone,app_workload}/*_base.py`
 
-### 3. Duplicate name validator on AppZoneBaseConfig (P1)
-**File:** `bases/orbitcloud_graviton/app_zone/app_zone_base.py`
+- New keyword argument `StorageAccount(..., legacy_alias: bool = True)`. When set, a named account aliases its component to the previous name `st-{workload_name}`, so a stack deployed with one account upgrades with no diff.
+- Pulumi rejects two resources claiming the same alias. Callers that create several accounts under one parent therefore pass `legacy_alias=len(accounts) == 1`. When a second account is added to an existing stack, the old component (no Azure resource behind it) is replaced by per-account components and the children are re-parented with unchanged URNs.
 
-Added a `@model_validator(mode="after")` on `AppZoneBaseConfig` that rejects duplicate `name` values in the `storage_accounts` list. This catches configuration errors at config load time with a clear message like: `storage_accounts contains duplicate name values: ['alpha']`.
+### 3. `name` stays optional and is validated
+`StorageAccountConfig.name` stays `str | None = None`. It is the Azure account name (`account_name`), now validated against the Azure rules (3-24 lowercase letters and digits). When omitted, Azure Native generates the account name, as before.
+
+### 4. Duplicate names rejected at config load
+`UniqueStorageAccountConfigs` (annotated list type in `az_storage`) rejects duplicate names and more than one unnamed account. `AppZoneBaseConfig`, `DataZoneBaseConfig` and `AppWorkloadConfig` use it for `storage_accounts`.
 
 ## Tests added
 
-### `test/components/orbitcloud_graviton/az_storage/test_storage_account.py` (5 tests)
-- `TestStorageAccountConfigName::test_name_is_required` -- omitting name raises ValidationError
-- `TestStorageAccountConfigName::test_name_provided` -- providing a name works
-- `TestStorageAccountConfigName::test_name_cannot_be_none` -- None raises ValidationError
-- `TestStorageAccountResourceNaming::test_resource_name_includes_config_name` -- URN contains config.name
-- `TestStorageAccountResourceNaming::test_two_accounts_get_different_resource_names` -- two accounts produce distinct URNs
+### `test/components/orbitcloud_graviton/az_storage/test_storage_account.py`
+- `name` optional; valid Azure names accepted; too short/long, uppercase, hyphen, underscore and empty rejected
+- `UniqueStorageAccountConfigs`: `None`, empty, single unnamed, unique, one unnamed next to named accepted; duplicates and two unnamed rejected
+- Component names: unnamed keeps `st-workload` with no alias; named becomes `st-alpha`; alias resolves to `st-workload` under the same parent; `legacy_alias=False` drops it; two accounts get distinct URNs; child URNs do not contain the component name
 
-### `test/bases/orbitcloud_graviton/app_zone/test_app_zone_config.py` (5 tests)
-- `test_no_storage_accounts_is_valid` -- None is accepted
-- `test_single_storage_account_is_valid` -- single account works
-- `test_unique_names_are_valid` -- multiple unique names work
-- `test_duplicate_names_rejected` -- duplicate names raise ValidationError
-- `test_empty_list_is_valid` -- empty list is accepted
+### `test/components/orbitcloud_graviton/az_app/test_containerapp_env_storage.py`
+- A single managed storage aliases the previous component name
+- Several managed storages get distinct components without aliases
+
+### `test/bases/orbitcloud_graviton/{app_zone,datazone,app_workload}/`
+- Each base config accepts unique names and rejects duplicates (app_zone also rejects two unnamed accounts)
 
 ## Decisions and trade-offs
 
-- **Breaking change accepted**: Making `name` required is intentional per requirements. All existing usage in `containerapp_env.py` already passes `name`.
-- **Test mocking**: Resource naming tests use `patch.object(StorageAccount, "_outputs")` to bypass the `_outputs` method that accesses mock-incompatible Pulumi output properties (e.g. `primary_endpoints.microsoft_endpoints`). This is a pragmatic choice -- the tests verify the ComponentResource URN, not the outputs.
-- **App zone test imports**: The app_zone test stubs `orbitcloud_graviton.az_iam` to avoid the `asyncio.get_running_loop()` call in `_roles.py` during import. This follows the same pattern used by the existing `test_containerapp_env_storage.py`.
+- **Backwards compatible instead of a required `name`.** A required `name` forces stacks whose account name was generated by Azure Native to change `account_name` and the account's Pulumi name, which replaces the storage account. Keeping it optional costs nothing for those stacks.
+- **Alias only for a lone account.** An unconditional alias makes the engine fail with "Duplicate resource alias" as soon as a second account is added, which is the scenario this fix exists for. Without the alias in that case, Pulumi replaces only the logical component.
+- **Child resources left as they are.** Renaming `FileServiceProperties`, containers, shares etc. per account would change URNs of data-bearing resources. Aliases cannot pick the right owner when a second account is added. Azure Native resets `FileServiceProperties` on delete, after the new one was created.
+- **`az_iam` stub removed** from the app_zone test; it replaced the package in `sys.modules` for the rest of the session and is no longer needed.
+
+## Known limitations
+
+- Two accounts under one parent still collide when both define file shares (`FileServiceProperties`), or when they reuse a container, table, queue, file share or SFTP user name.
+- `app_zone`/`datazone` export every account under `storage_account` unless `exports_prefix` is set per account.
+- `ContainerAppEnv` managed storages whose names share the first 8 alphanumeric characters get the same account name.
 
 ## Validation results
 
-- `make fmt` -- passed (1 autofix applied)
-- `make lint` -- passed (all checks passed)
-- `make test` -- 615 passed, 4 skipped, 0 failures
+- `make fmt` -- passed
+- `make lint` -- passed
+- `make test` -- 865 passed, 4 skipped
+- `make pyright` -- 0 errors

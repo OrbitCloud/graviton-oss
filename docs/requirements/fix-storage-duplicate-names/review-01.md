@@ -1,6 +1,6 @@
 # Review 01
 
-> Status: pending-dev
+> Status: addressed
 > Date: 2026-02-28
 > Reviewer: Code Review Agent
 > Verdict: APPROVE
@@ -59,3 +59,11 @@ All three tasks from the requirements are fully implemented:
 3. `AppZoneBaseConfig` rejects duplicate storage account names via a model validator (Task 03)
 
 All 615 tests pass (4 skipped), including the 10 new tests added by this branch. The code follows existing project patterns and Pydantic v2 conventions.
+
+## Developer Response
+
+All three suggestions are resolved by the follow-up changes from [review-02](review-02.md):
+
+- **O(n^2) duplicate detection** -- the check moved to `UniqueStorageAccountConfigs` in `az_storage` and uses a single `Counter` pass.
+- **Quoted return annotation** -- no longer applies; the `model_validator` on `AppZoneBaseConfig` was replaced by the shared annotated list type.
+- **`az_iam` stub in the app_zone test** -- removed. `az_iam` no longer needs a running event loop at import, and the stub replaced the real package in `sys.modules` for every test collected afterwards.

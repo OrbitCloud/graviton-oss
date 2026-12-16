@@ -12,6 +12,14 @@ config:
   storageaccount:env: dev
 ```
 
+## Naming and multiple storage accounts
+
+`name` is the Azure storage account name: 3-24 lowercase letters and digits, unique across Azure. It also names the account's Pulumi resources: the component is `st-{name}`. If you omit `name`, Azure Native generates the account name and the component is `st-{workload_name}`.
+
+Several storage accounts can share a stack (`storage_accounts` in `app_zone`, `datazone` and `app_workload`). Their names must be unique, and at most one may omit `name`. They also must not both define file shares, or reuse a container, table, queue, file share or SFTP user name: those child resources are not yet named per account.
+
+Earlier versions named every component `st-{workload_name}`. A single named account aliases that name (`StorageAccount(..., legacy_alias=True)`, the default), so existing stacks upgrade without changes. Pass `legacy_alias=False` when you create several accounts under the same parent: Pulumi allows only one resource to claim an alias.
+
 ## Configuration Options
 
 #### Networking

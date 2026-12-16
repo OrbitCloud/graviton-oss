@@ -81,8 +81,11 @@ class StorageAccountConfig(BaseModel):
         description=(
             "Keep the resource names this account had before names were scoped per account. "
             "An account alone in its list keeps them unless this is false. With several "
-            "accounts, set it on each: true on the account that was deployed before the others "
-            "were added, false on the accounts you add."
+            "accounts, set it on each and true on at most one. Adding accounts to a stack that "
+            "has one: true on that account, false on the accounts you add. A stack that "
+            "already has several (0.100.1 to 0.101.0): true on the account whose "
+            "storage_account output other stacks read, which without exports_prefix is the "
+            "last account in the list."
         ),
     )
     kind: storage.Kind = storage.Kind.STORAGE_V2
@@ -164,7 +167,8 @@ class StorageAccount(pulumi.ComponentResource):
         legacy_alias: Earlier versions named every component `st-{workload_name}`. When true, a
             named account with legacy names aliases that name so a stack deployed with a single
             account keeps its state. Pulumi lets only one resource claim an alias, and only one
-            account of a list has legacy names.
+            account of a list has legacy names. Pass false when another account under the same
+            parent has that name itself (`create_storage_accounts` does).
         naming: The account's part of a naming plan (`plan_storage_naming`). Defaults to the
             plan of a lone account.
     """
@@ -184,8 +188,8 @@ class StorageAccount(pulumi.ComponentResource):
 
         # Only the component's own URN depends on this name: child URNs carry the parent's
         # type, not its name, and child names are built from `config.name` and the stack.
-        component_name = f"st-{self.config.name or self.stack.workload_name}"
-        previous_name = f"st-{self.stack.workload_name}"
+        component_name = _component_name(stack, config)
+        previous_name = _component_name(stack, None)
         component_opts = opts
         if legacy_alias and self.naming.component_alias and component_name != previous_name:
             component_opts = pulumi.ResourceOptions.merge(
@@ -569,14 +573,14 @@ class StorageAccount(pulumi.ComponentResource):
         }
 
     @property
-    def role_assignment_prefix(self) -> str | None:
-        """`IamAssignmentConfig.name_prefix` for role assignments that grant apps access."""
-        return self.naming.role_assignment_prefix
+    def role_assignment_namespace(self) -> str | None:
+        """`IamAssignmentConfig.name_namespace` for role assignments that grant apps access."""
+        return self.naming.role_assignment_namespace
 
     @property
-    def previous_role_assignment_prefixes(self) -> tuple[str | None, ...]:
-        """Prefixes those role assignments had with the other naming, to alias them."""
-        return self.naming.previous_role_assignment_prefixes
+    def previous_role_assignment_namespaces(self) -> tuple[str | None, ...]:
+        """Namespaces those role assignments had with the other naming, to alias them."""
+        return self.naming.previous_role_assignment_namespaces
 
     def get_private_endpoints(self) -> dict[pulumi.Output[str], dict[str, Any]] | None:
         if self.private_endpoints:
@@ -610,6 +614,12 @@ class StorageAccount(pulumi.ComponentResource):
         )
 
 
+def _component_name(stack: AzureStack, config: StorageAccountConfig | None) -> str:
+    """`st-{name}`, or `st-{workload_name}` for an account without a name. Before #245 every
+    component had the latter (`config` None)."""
+    return f"st-{(config.name if config else None) or stack.workload_name}"
+
+
 def endpoint_secret_names(config: StorageAccountConfig, naming: StorageAccountNaming) -> list[str]:
     """The names `StorageAccount.endpoint_secrets()` gives, without creating the account.
 
@@ -640,6 +650,13 @@ def create_storage_accounts(
     `st-{workload_name}`, and the others get names scoped by their account name. The list is
     checked like `UniqueStorageAccountConfigs` before anything is registered.
 
+    When another account is named like the workload, its own component is `st-{workload_name}`,
+    and the legacy account does not alias that name: two claims on one URN fail the update.
+    For a stack deployed before #245 that account then takes over the old component's state
+    entry and the legacy account gets a new component. Nothing inside moves: child URNs hold
+    the parent's type, not its name, so the legacy account's resources keep their URNs and
+    are only re-parented.
+
     Args:
         stack_for: Returns the stack for an account, e.g. to give each one its own
             `exports_prefix`. Defaults to `stack`. The accounts must share the workload name,
@@ -649,12 +666,15 @@ def create_storage_accounts(
         ValueError: names collide, or the `legacy_names` flags are missing or conflict.
     """
     configs = _validate_storage_accounts(list(configs))
+    stacks = [stack_for(config) if stack_for else stack for config in configs]
+    own_names = {_component_name(st, config) for st, config in zip(stacks, configs, strict=True)}
     return [
         StorageAccount(
-            stack=stack_for(config) if stack_for else stack,
+            stack=st,
             config=config,
             opts=opts,
+            legacy_alias=_component_name(st, None) not in own_names,
             naming=naming,
         )
-        for config, naming in zip(configs, plan_storage_naming(configs), strict=True)
+        for st, config, naming in zip(stacks, configs, plan_storage_naming(configs), strict=True)
     ]

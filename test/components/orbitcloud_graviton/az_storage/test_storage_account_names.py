@@ -77,7 +77,8 @@ class TestLegacyAndScopedAccounts:
     """The account deployed first keeps its names; the account added next gets scoped ones."""
 
     @pytest.fixture(scope="class")
-    def recording(self) -> Recording:
+    @classmethod
+    def recording(cls) -> Recording:
         recording = _create(
             _config(name="alpha", legacy_names=True, **SHARED_CHILDREN),
             _config(name="beta", legacy_names=False, storage_queues=["q"], **SHARED_CHILDREN),
@@ -136,7 +137,8 @@ class TestLegacyAndScopedAccounts:
 
 class TestScopedAccountsOnly:
     @pytest.fixture(scope="class")
-    def recording(self) -> Recording:
+    @classmethod
+    def recording(cls) -> Recording:
         recording = _create(
             _config(name="alpha", legacy_names=False, **SHARED_CHILDREN),
             _config(name="beta", legacy_names=False, **SHARED_CHILDREN),
@@ -174,7 +176,8 @@ class TestScopedAccountsOnly:
 
 class TestUnnamedLegacyAccount:
     @pytest.fixture(scope="class")
-    def recording(self) -> Recording:
+    @classmethod
+    def recording(cls) -> Recording:
         recording = _create(
             _config(legacy_names=True, **SHARED_CHILDREN),
             _config(name="beta", legacy_names=False, **SHARED_CHILDREN),
@@ -190,6 +193,48 @@ class TestUnnamedLegacyAccount:
         """The unnamed account cannot alias scoped names and the scoped account must not
         claim the legacy names, so no child declares an alias."""
         assert _aliases(recording) == {}
+
+
+class TestAccountNamedLikeTheWorkload:
+    """An account named `workload` has the component name every account had before #245,
+    `st-workload`, which the legacy account would otherwise alias."""
+
+    @pytest.fixture
+    def recording(self) -> Recording:
+        return _create(
+            _config(name="alpha", legacy_names=True, storage_containers=["data"]),
+            _config(name="workload", legacy_names=False, storage_containers=["logs"]),
+        )
+
+    def test_no_alias_claims_the_other_component(self, recording: Recording) -> None:
+        assert recording.duplicate_urns() == []
+        assert recording.aliases_claiming_registered_urns() == []
+
+    def test_legacy_account_does_not_alias_the_old_component_name(
+        self, recording: Recording
+    ) -> None:
+        components = {
+            r.name: r.aliases for r in recording.of_type("Graviton:az_storage:StorageAccount")
+        }
+        assert components == {"st-alpha": (), "st-workload": ()}
+
+    def test_legacy_account_still_aliases_its_scoped_names(self, recording: Recording) -> None:
+        assert _aliases(recording) == {
+            f"{CONTAINER}::stctr-data-test-neu-01": [f"{CONTAINER}::stctr-alpha.data-test-neu-01"],
+            f"{CONTAINER}::stctr-workload.logs-test-neu-01": [
+                f"{CONTAINER}::stctr-logs-test-neu-01"
+            ],
+        }
+
+    def test_other_names_keep_the_component_alias(self) -> None:
+        recording = _create(
+            _config(name="alpha", legacy_names=True),
+            _config(name="beta", legacy_names=False),
+        )
+        components = {
+            r.name: r.aliases for r in recording.of_type("Graviton:az_storage:StorageAccount")
+        }
+        assert components == {"st-alpha": ("st-workload",), "st-beta": ()}
 
 
 class TestExportsPrefix:
@@ -226,15 +271,17 @@ class TestDirectStorageAccount:
         assert recording.exports == ["alpha_storage_account"]
 
     def test_lone_unnamed_account_cannot_use_scoped_names(self) -> None:
+        stack, config = _stack(), _config(legacy_names=False)
         with pytest.raises(ValueError, match="without a name cannot set legacy_names: false"):
-            StorageAccount(stack=_stack(), config=_config(legacy_names=False))
+            StorageAccount(stack=stack, config=config)
 
 
 class TestAppHandles:
-    """What app_workload hands to apps: endpoint secrets and role assignment prefixes."""
+    """What app_workload hands to apps: endpoint secrets and role assignment namespaces."""
 
     @pytest.fixture(scope="class")
-    def handles(self) -> dict[str, Any]:
+    @classmethod
+    def handles(cls) -> dict[str, Any]:
         handles: dict[str, Any] = {}
 
         def program() -> None:
@@ -247,8 +294,8 @@ class TestAppHandles:
             ):
                 handles[sa.config.name or ""] = (
                     list(sa.endpoint_secrets()),
-                    sa.role_assignment_prefix,
-                    sa.previous_role_assignment_prefixes,
+                    sa.role_assignment_namespace,
+                    sa.previous_role_assignment_namespaces,
                 )
 
         record(program)
@@ -264,7 +311,7 @@ class TestAppHandles:
         ]
         assert handles["beta"][0] == ["beta-blob-endpoint"]
 
-    def test_role_assignment_prefixes(self, handles: dict[str, Any]) -> None:
+    def test_role_assignment_namespaces(self, handles: dict[str, Any]) -> None:
         assert handles["alpha"][1:] == (None, ("alpha",))
         assert handles["beta"][1:] == ("beta", (None,))
 
@@ -322,18 +369,23 @@ class TestListValidation:
         )
         assert [a.legacy_names for a in accounts] == [True, False]
 
-    def test_create_storage_accounts_repeats_the_checks(self) -> None:
+    @pytest.mark.parametrize(
+        ("accounts", "message"),
+        [
+            ([{"name": "alpha"}, {"name": "beta"}], "Missing on: alpha"),
+            (
+                [{"name": "alpha", "legacy_names": True}, {"name": "alpha", "legacy_names": False}],
+                "must be unique",
+            ),
+        ],
+        ids=["flags", "names"],
+    )
+    def test_create_storage_accounts_repeats_the_checks(
+        self, accounts: list[dict[str, Any]], message: str
+    ) -> None:
         """Library callers that skip config validation still get the error before anything
         is registered."""
-        with pytest.raises(ValueError, match="Missing on: alpha"):
-            create_storage_accounts(
-                stack=_stack(), configs=[_config(name="alpha"), _config(name="beta")]
-            )
-        with pytest.raises(ValueError, match="must be unique"):
-            create_storage_accounts(
-                stack=_stack(),
-                configs=[
-                    _config(name="alpha", legacy_names=True),
-                    _config(name="alpha", legacy_names=False),
-                ],
-            )
+        stack = _stack()
+        configs = [_config(**account) for account in accounts]
+        with pytest.raises(ValueError, match=message):
+            create_storage_accounts(stack=stack, configs=configs)

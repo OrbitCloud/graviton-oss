@@ -4,6 +4,12 @@
 last of two registrations with the same URN. The recorder keeps every registration and
 rebuilds the URN the engine would compute (the parent's full type chain), so tests can check
 that URNs are unique and which existing URNs an alias would claim.
+
+It also records each registration's inputs as the engine receives them (secrets marked), the
+options that change how the engine replaces or deletes it, and the value of every stack
+output. The mocks return outputs shaped like Azure's (an account's own name and endpoints, a
+resource group's name), so inputs built from other resources' outputs show which resource they
+come from.
 """
 
 import json
@@ -17,6 +23,7 @@ from unittest.mock import patch
 
 import pulumi
 import pytest
+from google.protobuf.json_format import MessageToDict
 from pulumi.runtime import mocks, rpc
 
 from orbitcloud_graviton.az_lib import types as az_lib_types
@@ -26,12 +33,26 @@ from orbitcloud_graviton.pulumi_mocks import set_mocks
 ROOT_STACK_TYPE = "pulumi:pulumi:Stack"
 APP_TYPES = ("azure-native:app:ContainerApp", "azure-native:app:Job")
 
-MOCK_ENDPOINTS = {
-    "blob": "https://mock.blob.core.windows.net/",
-    "file": "https://mock.file.core.windows.net/",
-    "queue": "https://mock.queue.core.windows.net/",
-    "table": "https://mock.table.core.windows.net/",
+STORAGE_SERVICES = ("blob", "dfs", "file", "queue", "table", "web")
+
+
+def mock_endpoints(account: str, routing: str = "") -> dict[str, str]:
+    """The endpoints Azure gives account `account` (`routing`: `-microsoftrouting`, ...)."""
+    return {
+        service: f"https://{account}{routing}.{service}.core.windows.net/"
+        for service in STORAGE_SERVICES
+    }
+
+
+PHYSICAL_NAME_INPUTS = {
+    "azure-native:app:ContainerApp": "containerAppName",
+    "azure-native:app:Job": "jobName",
+    "azure-native:app:ManagedEnvironment": "environmentName",
+    "azure-native:resources:ResourceGroup": "resourceGroupName",
+    "azure-native:storage:StorageAccount": "accountName",
 }
+"""Input that holds the Azure name of a resource. Without it, Azure Native generates one from
+the Pulumi name; the mocks use the Pulumi name itself."""
 
 ENVIRONMENT_REF = "stack://appzone/test/containerapp_env"
 """A stack reference the mocks resolve to `ENVIRONMENT_OUTPUT`."""
@@ -51,8 +72,15 @@ class RecorderMocks(pulumi.runtime.Mocks):
 
     def new_resource(self, args: pulumi.runtime.MockResourceArgs) -> tuple[str, dict]:
         state = dict(args.inputs)
+        name_input = PHYSICAL_NAME_INPUTS.get(args.typ)
+        if name_input:
+            state["name"] = args.inputs.get(name_input) or args.name
         if args.typ == "azure-native:storage:StorageAccount":
-            state["primaryEndpoints"] = {**MOCK_ENDPOINTS, "microsoftEndpoints": MOCK_ENDPOINTS}
+            state["primaryEndpoints"] = {
+                **mock_endpoints(state["name"]),
+                "microsoftEndpoints": mock_endpoints(state["name"], "-microsoftrouting"),
+                "internetEndpoints": mock_endpoints(state["name"], "-internetrouting"),
+            }
         elif args.typ in APP_TYPES:
             state["identity"] = {"principalId": f"{args.name}-principal", "type": "SystemAssigned"}
         elif args.typ == "azure-native:app:ManagedEnvironment":
@@ -70,8 +98,45 @@ class RecorderMocks(pulumi.runtime.Mocks):
 
     def call(self, args: pulumi.runtime.MockCallArgs) -> dict[Any, Any]:
         if args.token == "azure-native:storage:listStorageAccountKeys":
-            return {"keys": [{"keyName": "key1", "value": "mock-key", "permissions": "Full"}]}
+            key = f"{args.args.get('accountName')}-key"
+            return {"keys": [{"keyName": "key1", "value": key, "permissions": "Full"}]}
         return {}
+
+
+SECRET = "<secret>"
+"""Key of `{SECRET: value}`, the form `canonical` gives a value the engine receives as secret."""
+UNKNOWN = "<unknown>"
+
+OPTION_FIELDS = (
+    "deleteBeforeReplace",
+    "protect",
+    "retainOnDelete",
+    "ignoreChanges",
+    "replaceOnChanges",
+    "additionalSecretOutputs",
+    "deletedWith",
+    "importId",
+)
+"""Registration options that change when the engine replaces, keeps or deletes a resource."""
+
+
+def canonical(value: Any) -> Any:
+    """A JSON value with secrets as `{SECRET: value}` and unknowns as `UNKNOWN`. Dict keys are
+    sorted by `json.dumps(sort_keys=True)`; list order is kept, since the engine diffs it."""
+    if isinstance(value, dict):
+        if value.get(rpc._special_sig_key) == rpc._special_secret_sig:
+            return {SECRET: canonical(value.get("value"))}
+        return {key: canonical(item) for key, item in value.items()}
+    if isinstance(value, list):
+        return [canonical(item) for item in value]
+    if value == rpc.UNKNOWN:
+        return UNKNOWN
+    return value
+
+
+def _options(request: Any) -> dict[str, Any]:
+    fields = MessageToDict(request)
+    return {name: fields[name] for name in OPTION_FIELDS if fields.get(name)}
 
 
 @dataclass(frozen=True)
@@ -89,6 +154,11 @@ class Registration:
     """`configuration.secrets[].name` of a ContainerApp or Job."""
     secret_refs: tuple[str, ...] | None = None
     """`secretRef` of every container env var of a ContainerApp or Job."""
+    inputs: dict[str, Any] = field(default_factory=dict)
+    """The inputs the engine receives (`canonical`): Azure names, account and resource group,
+    role scope and principal, app secrets with their values, ..."""
+    options: dict[str, Any] = field(default_factory=dict)
+    """The `OPTION_FIELDS` the registration sets."""
 
     def snapshot(self) -> dict[str, Any]:
         entry: dict[str, Any] = {"urn": self.urn, "parent": self.parent}
@@ -98,6 +168,10 @@ class Registration:
             entry["secrets"] = sorted(self.secrets)
         if self.secret_refs is not None:
             entry["secret_refs"] = sorted(self.secret_refs)
+        if self.inputs:
+            entry["inputs"] = self.inputs
+        if self.options:
+            entry["options"] = self.options
         return entry
 
 
@@ -105,6 +179,14 @@ class Registration:
 class Recording:
     registrations: list[Registration] = field(default_factory=list)
     exports: list[str] = field(default_factory=list)
+    """Keys passed to `pulumi.export`, in call order; a key exported twice appears twice."""
+    export_calls: list[tuple[str, Any]] = field(default_factory=list)
+    """`(key, canonical value)` per `pulumi.export` call, in call order, once resolved."""
+
+    @property
+    def export_values(self) -> dict[str, Any]:
+        """The stack outputs: the value of each key's last export, as Pulumi keeps it."""
+        return dict(self.export_calls)
 
     def of_type(self, type_: str) -> list[Registration]:
         return [r for r in self.registrations if r.type == type_]
@@ -137,6 +219,7 @@ class Recording:
                 (r.snapshot() for r in self.registrations), key=lambda e: (e["urn"], e["parent"])
             ),
             "exports": sorted(self.exports),
+            "export_values": self.export_values,
         }
 
 
@@ -211,6 +294,8 @@ class RecordingMonitor(mocks.MockMonitor):
                 alias_urns=tuple(alias_urns),
                 secrets=secrets,
                 secret_refs=secret_refs,
+                inputs=canonical(MessageToDict(request.object)),
+                options=_options(request),
             )
         )
         return response
@@ -220,7 +305,7 @@ class RecordingMonitor(mocks.MockMonitor):
 def recording_mocks(
     mocks_: pulumi.runtime.Mocks | None = None,
 ) -> Iterator[Recording]:
-    """Install mocks that record registrations and export keys while the block runs."""
+    """Install mocks that record registrations and stack outputs while the block runs."""
     recording = Recording()
     mocks_ = mocks_ or RecorderMocks()
     pulumi.runtime.set_mocks(
@@ -231,12 +316,23 @@ def recording_mocks(
         organization="mock-org",
         monitor=RecordingMonitor(mocks_, recording),
     )
+    resolved: list[tuple[str, Any] | None] = []
 
-    def _export(name: str, value: Any) -> None:  # noqa: ARG001 - pulumi.export's signature
+    def _export(name: str, value: Any) -> None:
         recording.exports.append(name)
+        index = len(resolved)
+        resolved.append(None)
+        output = pulumi.Output.from_input(value)
+
+        def store(args: list[Any]) -> None:
+            plain, secret = args
+            resolved[index] = (name, {SECRET: canonical(plain)} if secret else canonical(plain))
+
+        pulumi.Output.all(output, pulumi.Output.from_input(output.is_secret())).apply(store)
 
     with patch("pulumi.export", side_effect=_export):
         yield recording
+    recording.export_calls.extend(call for call in resolved if call is not None)
 
 
 def record(program: Callable[[], Any], mocks_: pulumi.runtime.Mocks | None = None) -> Recording:
@@ -262,6 +358,11 @@ def clear_stack_caches() -> None:
     az_lib_types.known_stacks.clear()
 
 
+def role_id(role_name: str) -> str:
+    """Stands in for `get_role_id_by_name`, which asks Azure."""
+    return f"/providers/Microsoft.Authorization/roleDefinitions/{role_name}"
+
+
 @contextmanager
 def base_deployment(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Iterator[None]:
     """Isolate a base's `deploy()`: fresh stack caches, a scratch working directory (it writes
@@ -269,7 +370,7 @@ def base_deployment(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Iterator
     mocks afterwards."""
     monkeypatch.chdir(tmp_path)
     clear_stack_caches()
-    with patch("orbitcloud_graviton.az_iam.assignment.get_role_id_by_name", return_value="role-id"):
+    with patch("orbitcloud_graviton.az_iam.assignment.get_role_id_by_name", side_effect=role_id):
         yield
     clear_stack_caches()
     set_mocks()

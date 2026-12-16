@@ -8,26 +8,32 @@ from pydantic.functional_serializers import PlainSerializer
 from orbitcloud_graviton.pulumi_lib.types import DomainName
 
 
-def is_private_network(v: str) -> IPv4Network:
-    if "/" not in v:
+def _cidr_network(v: object) -> IPv4Network:
+    # Accepts a CIDR string or an IPv4Network; anything else, a bare address
+    # included, is rejected as a ValueError so pydantic reports it.
+    if isinstance(v, IPv4Network):
+        return v
+    if not isinstance(v, str) or "/" not in v:
         raise ValueError("must be in CIDR format")
-    network = IPv4Network(v, strict=True)
+    return IPv4Network(v, strict=True)
+
+
+def is_private_network(v: str | IPv4Network) -> IPv4Network:
+    network = _cidr_network(v)
 
     if not network.is_private:
         raise ValueError("must be a private network")
 
-    return IPv4Network(v)
+    return network
 
 
-def is_public_network(v: str) -> IPv4Network:
-    if "/" not in v:
-        raise ValueError("must be in CIDR format")
-    network = IPv4Network(v, strict=True)
+def is_public_network(v: str | IPv4Network) -> IPv4Network:
+    network = _cidr_network(v)
 
     if network.is_private:
         raise ValueError("must be a public network")
 
-    return IPv4Network(v)
+    return network
 
 
 PrivateIPv4Network = Annotated[

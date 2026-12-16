@@ -91,3 +91,21 @@ Items noted but not changed:
 3. **CI verification**: The GitHub Actions workflow changes should be verified on an actual PR to confirm the `astral-sh/setup-uv@v5` action and smoke test work in the CI environment.
 
 4. **Release job**: The commitizen `pep621` version provider should be tested with an actual bump to confirm it correctly updates `[project].version` and `VERSION`. This can be verified by the first `feat:` or `fix:` commit merged to main after this migration.
+
+## Rework on current main (2026-12)
+
+The branch was merged with main ten months later and the migration redone on top of it:
+
+| Area | Result |
+|------|--------|
+| `pyproject.toml` | Re-derived from main's `[tool.poetry]` dependencies (19 runtime, 10 dev), all tool configs kept |
+| Lock | `uv.lock` resolved with every package pinned to main's `poetry.lock`: all 120 versions identical |
+| Wheel | Same files as the Poetry wheel, plus the `firewall` base (missing from Poetry's package list) and one `py.typed` |
+| Editable install | `dev-mode-dirs = ["bases", "components"]`: hatchling's default put only `components/` on `sys.path`, so no base was importable from `.venv`; `test/bases/.../test_bases_importable.py` guards it |
+| Smoke test | `make smoke` (`bin/wheel_smoke_test.sh` + `bin/check_wheel.py`) checks the wheel against every git-tracked file and imports all 44 bricks; CI runs the same target |
+| Release | commitizen `version_provider = "uv"`, so bump commits update `uv.lock` too and `uv sync --locked` keeps passing |
+| Dependabot | `package-ecosystem: uv` |
+| Follow-ups | `.devcontainer`, `.vscode`, README, Copilot instructions and `development/` moved to uv |
+
+The suggested next steps above are resolved: `az_iam` no longer touches the event loop at import
+time, the duplicate `py.typed` is excluded from the wheel, and CI runs the smoke test.

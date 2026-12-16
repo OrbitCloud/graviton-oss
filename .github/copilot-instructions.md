@@ -21,6 +21,9 @@ All Python packages live under the `orbitcloud_graviton` namespace.
 
 ## Toolchain and Validation
 
+Dependencies are managed with **uv** (`pyproject.toml` + `uv.lock`): `make install` runs
+`uv sync`, and the `make` targets run their tools with `uv run`.
+
 Run the full validation sequence after any code change:
 
 ```bash

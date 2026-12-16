@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 echo "Running 02onContentUpdate.sh"
 
-# Run poetry install within orbitcloud_graviton
+# Install dependencies into /workspaces/.venv
 
-#cd /workspaces/orbitcloud_graviton
-#poetry install
+#cd /workspaces
+#uv sync

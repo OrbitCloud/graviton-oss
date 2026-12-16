@@ -90,18 +90,18 @@ Legacy names are today's names. Scoped names put `{name}.` where the legacy name
 | `FileShare` `share` | `stfs-share-test-neu-01` | `stfs-alpha.share-test-neu-01` |
 | `LocalUser` | `sftp-{container}-{user}` | `sftp-alpha.{container}-{user}` |
 | endpoint secrets (`app_workload`) | `blob-endpoint`, ... | `alpha-blob-endpoint`, ... |
-| role assignment (`app_workload`) | `iam-app-api-test-neu-01-storage-blob-data-contributor-test-neu-01` | `iam-alpha-app-api-test-neu-01-storage-blob-data-contributor-test-neu-01` (`name_prefix=alpha`) |
+| role assignment (`app_workload`) | `iam-app-api-test-neu-01-storage-blob-data-contributor-test-neu-01` | `iam-alpha.app-api-test-neu-01-storage-blob-data-contributor-test-neu-01` (`name_namespace=alpha`) |
 | stack output (`app_zone`, `datazone`) | `storage_account` | `alpha_storage_account` (`exports_prefix` still wins) |
 
 These are not changed: the component (`st-{name}` / `st-{workload}`), the account resource (`name_for(StorageAccount, name)`), and the CAE environment storages (`caest-{storage}-{share}`, already per managed storage). (Example values were computed with `resource_namer`.)
 
-**Why a dot.** Azure allows only lowercase letters, digits and single hyphens in container, share and queue names, and only letters and digits in table names. So a deployed legacy name never contains `{account}.` where a scoped name does, and the two can never be equal. For `FileServiceProperties`, the scoped part `{name}.{workload}` is always longer than the legacy `{workload}`. Two scoped names are equal only if both the account and the child are the same. A hyphen would not be safe: account `alpha` with container `data` would get `stctr-alpha-data-...`, which is the legacy name of a container called `alpha-data`, so an own URN or an alias could match someone else's resource. Every one of these resources passes its Azure name explicitly (`container_name`, `table_name`, `queue_name`, `share_name`, `file_services_name="default"`, `username`), and role assignments get a generated GUID. So the dot only appears in Pulumi logical names, where it is allowed.
+**Why a dot.** Azure allows only lowercase letters, digits and single hyphens in container, share and queue names, and only letters and digits in table names. So a deployed legacy name never contains `{account}.` where a scoped name does, and the two can never be equal. For `FileServiceProperties`, the scoped part `{name}.{workload}` is always longer than the legacy `{workload}`. Two scoped names are equal only if both the account and the child are the same. A hyphen would not be safe: account `alpha` with container `data` would get `stctr-alpha-data-...`, which is the legacy name of a container called `alpha-data`, so an own URN or an alias could match someone else's resource. The same holds for role assignments, whose names are `iam-{app}-{role}-...` built by `fmt_name`, which turns every dot into a hyphen: with a hyphen, account `app` and app `api` give `iam-app-app-api-...`, the name of an app called `app-api` (the first draft did this; see "Changes during implementation"). With `{account}.` in front, and an account name of letters and digits only, a scoped role assignment name never equals one without a namespace or one in another account's namespace. Every one of these resources passes its Azure name explicitly (`container_name`, `table_name`, `queue_name`, `share_name`, `file_services_name="default"`, `username`), and role assignments get a generated GUID. So the dot only appears in Pulumi logical names, where it is allowed.
 
 ### 3. Aliases
 1. **Legacy account with `name`:**
-   - The component aliases `st-{workload}` (the #245 alias). This now also applies in a list of several, since only one account can be legacy. A stack upgraded straight from before 0.100.1 then keeps its component as well.
+   - The component aliases `st-{workload}` (the #245 alias). This now also applies in a list of several, since only one account can be legacy. A stack upgraded straight from before 0.100.1 then keeps its component as well. The exception is a list with another account named like the workload: its own component is `st-{workload}`, so `create_storage_accounts` passes `legacy_alias=False` (two claims on one URN fail the update). On state from before 0.100.1 that account then takes over the old component's state entry and the legacy account gets a new component; its resources keep their URNs (fact 1) and are re-parented. A local engine replay kept every id, in both list orders.
    - Each child aliases its own scoped name. That alias does nothing unless the account used scoped names before: its flag was switched to `true`, or `false` was removed from the last account left in a list. The name contains `{name}.`, so it can only belong to this account.
-   - Its `app_workload` role assignments alias their prefixed names (`iam-{name}-{app}-...`) for the same reason (section 6).
+   - Its `app_workload` role assignments alias their names in its namespace (`iam-{name}.{app}-...`) for the same reason (section 6).
 2. **Scoped account:** each child that can be aliased declares an alias to its legacy name. These children are `FileServiceProperties`, containers, tables, queues, shares, SFTP users and `app_workload` role assignments. The alias is skipped when the list's legacy account produces the same legacy name. Effects:
    - An account deployed with legacy names moves to its scoped names by alias, with no replace. Examples: accounts from a 0.100.1–0.101.0 stack with several accounts, and a lone account switched to `false`.
    - For an account that never had legacy names, the alias matches nothing (fact 3).
@@ -119,10 +119,10 @@ Checks run when the config loads (`UniqueStorageAccountConfigs`, `ContainerAppEn
 Kept from #245: unique `name`, at most one unnamed account, `name` matches `^[a-z0-9]{3,24}$`.
 
 New:
-- **V1** Several accounts: every account sets `legacy_names`. Message: "Several storage accounts share this parent, so set legacy_names on each: true on the account that was deployed before the others were added (it keeps its resource names, endpoint secrets and outputs), false on the accounts you add. Missing on: alpha, beta."
-- **V2** At most one account sets `true`.
+- **V1** Several accounts: every account sets `legacy_names`. The message tells both upgrade paths apart: "Several storage accounts share this parent, so set legacy_names on each, true on at most one. If the stack has deployed one of these accounts, set true on it and false on the accounts you add. If the stack already has several of these accounts (deployed with 0.100.1 to 0.101.0), the accounts set to false keep their resources, renamed through aliases, but the storage_account output moves to the account set to true: set it on the account whose storage_account output other stacks read, which without exports_prefix is the last account in the list, or give the accounts exports_prefix and update those stacks. A stack that has none of them yet may set false on all. Missing on: alpha, beta." For managed storages the second part says that every storage keeps its own `cae_storage_{name}` output, so any one may be set to `true`.
+- **V2** At most one account sets `true`, with the same guidance.
 - **V3** An account without `name` cannot set `false`. In a list of several it must set `true`. The message adds: "if another account in the list is the one already deployed, give this account a name instead."
-- **V4** (`app_workload`) Storage endpoint secret names must not equal a secret key defined on an app or job. Storage role assignment names must not equal one from the app's or job's `azure_permissions`. Such configs cannot deploy today either.
+- **V4** (`app_workload`) Storage endpoint secret names must not equal a secret key defined on an app or job. The legacy account's role assignments must not get the name of one from an app's or job's `azure_permissions` (same role, no `name_prefix`). Scoped accounts' assignments cannot: their names are in the account's namespace. `deploy()` also checks the complete names of all apps' (and all jobs') role assignments, storage and own, before it creates any app: two equal names fail with a message naming them. Such configs cannot deploy today either.
 - **V5** (`ContainerAppEnvConfig`):
   - `ManagedStorage.name` values are unique.
   - Account names are unique. Each is the new `ManagedStorage.account_name` (validated like `StorageAccountConfig.name`) or the derived `stcae{first 8}{env}001`. The message suggests `account_name`. The config check compares overrides and 8-character prefixes. `ContainerAppEnv` validates the full names (which need `env`) before it creates any account.
@@ -133,7 +133,7 @@ Removed, since names no longer collide:
 - `AppWorkloadConfig.validate_storage_accounts`, which rejected several accounts with apps or jobs.
 - `ContainerAppEnvConfig.one_storage_with_file_shares`.
 
-Not checkable: whether the account set to `true` really is the deployed one. If the wrong account is flagged, its legacy names match the other account's resources, and the preview shows a replace of containers, shares, `FileServiceProperties` or role assignments. The upgrade guide says to stop at that point.
+Not checkable: whether the account set to `true` really is the deployed one. If the wrong account is flagged, its legacy names match the other account's resources, and the preview shows a replace of containers, shares, `FileServiceProperties` or role assignments. The upgrade guide says to stop at that point. The same happens when `true` moves from one deployed account to another in one update: the new legacy account's names are the old one's in the state. A local engine replay of that swap (alpha `true` and beta `false`, both with one child of each kind) planned 6 creates, 6 deletes and 6 replaces. The guide therefore moves it in two updates (section "Upgrade guide").
 
 ### 5. Stack outputs
 - A legacy account exports as today: under `storage_account`, or `{exports_prefix}_storage_account`.
@@ -143,8 +143,8 @@ Not checkable: whether the account set to `true` really is the deployed one. If 
 
 ### 6. app_workload
 - Endpoint secrets: the legacy account keeps `blob-endpoint`, `tables-endpoint`, `file-endpoint` and `queue-endpoint`. Scoped accounts produce `{name}-blob-endpoint` and so on (via `StorageAccount.endpoint_secrets()`). Apps read them through `env_secrets`.
-- Role assignments: scoped accounts set `IamAssignmentConfig.name_prefix={name}`. The plumbing is an internal `IamAssignmentConfig` field hidden from the stack schema (`SkipJsonSchema`): `previous_name_prefixes: list[str | None]`, the prefixes the assignment had with the other kind of names (`None` for no prefix). A scoped account passes `[None]`, a named legacy account `[name]`, an unnamed one nothing. `ContainerApp._azure_permissions` turns each into `pulumi.Alias(name=...)`, built with `role_assignment_name()` (shared with `iam_assignment`), and skips every alias that equals the name another assignment of the same app has now. That covers the legacy account granting the same role and an app that defines the same assignment itself, both of which would otherwise fail the preview (fact 4). With the alias, a deployed account switched to `false` (or back) keeps its assignments. Without it, Azure would reject the new assignment with `RoleAssignmentExists`.
-- V4 compares `(name_prefix, role)` pairs, normalised like `fmt_name`, of the storage assignments with those of each app's and job's `azure_permissions`. Endpoint secret names come from `endpoint_secret_names(config, naming)`, which follows the SKU and kind rules of `StorageAccount.get_endpoints` (a test keeps the two in step).
+- Role assignments: scoped accounts set `IamAssignmentConfig.name_namespace={name}`, which `role_assignment_name()` puts in front with a dot (`iam-{name}.{app}-{role}-...`, section 2). Both namespace fields are internal and hidden from the stack schema (`SkipJsonSchema`), and accept lowercase letters and digits only. `previous_name_namespaces: list[str | None]` holds the namespaces the assignment had with the other kind of names (`None` for none): a scoped account passes `[None]`, a named legacy account `[name]`, an unnamed one nothing. `ContainerApp._azure_permissions` turns each into `pulumi.Alias(name=...)`, built with `role_assignment_name()` (shared with `iam_assignment`). It skips every alias that equals a name an assignment has now: one of the same app, or one of the other apps (jobs) under the same parent, whose assignments have the same parent type chain. `deploy()` computes those names with `role_assignment_names(stack, config)` and passes them as `sibling_role_assignment_names`. That covers the legacy account granting the same role, an app that defines the same assignment itself, and another app's own assignment with that name, all of which would otherwise fail the preview (fact 4) or claim another app's assignment. With the alias, a deployed account switched to `false` (or back) keeps its assignments. Without it, Azure would reject the new assignment with `RoleAssignmentExists`.
+- V4 compares the legacy account's roles, normalised like `fmt_name`, with the roles of app and job `azure_permissions` that have no `name_prefix`. Scoped accounts' names cannot clash (section 2); `deploy()` checks the complete names of all assignments. Endpoint secret names come from `endpoint_secret_names(config, naming)`, which follows the SKU and kind rules of `StorageAccount.get_endpoints` (a test keeps the two in step).
 
 ### 7. ContainerAppEnv
 - `ManagedStorage` gains two fields:
@@ -168,11 +168,12 @@ class StorageAccountNaming:
     def part(self, part) -> str               # "data" or "alpha.data"
     def alias_parts(self, key, part) -> list[str]
     def endpoint_secret(self, key) -> str     # "blob-endpoint" or "alpha-blob-endpoint"
-    role_assignment_prefix: str | None        # property
-    previous_role_assignment_prefixes: tuple[str | None, ...]  # property
+    role_assignment_namespace: str | None     # property
+    previous_role_assignment_namespaces: tuple[str | None, ...]  # property
     def exports_prefix(self, explicit) -> str | None
 
-def resolve_legacy_names(accounts: Sequence[tuple[str | None, bool | None]], *, noun="storage account") -> list[bool]:
+def resolve_legacy_names(accounts: Sequence[tuple[str | None, bool | None]], *, noun="storage account",
+                         several_deployed=SEVERAL_DEPLOYED_ACCOUNTS) -> list[bool]:
     """Section 1 for (name, legacy_names) pairs; ValueError for V1-V3. Also used for managed storages."""
 
 def legacy_keys(config: StorageAccountConfig) -> frozenset[LegacyKey]
@@ -186,15 +187,21 @@ def plan_storage_naming(configs: Sequence[StorageAccountConfig]) -> list[Storage
 StorageAccount(stack, config, opts=None, *, legacy_alias=True, naming=None)
 # naming=None plans [config] as a lone account (direct use). legacy_alias keeps its #245
 # meaning and only applies to a named legacy account.
-create_storage_accounts(stack, configs, opts=None, *, stack_for=None)  # checks and plans the list
+create_storage_accounts(stack, configs, opts=None, *, stack_for=None)  # checks and plans the list;
+# legacy_alias=False when another account is named like the workload
 StorageAccount.endpoint_secrets() -> dict[str, pulumi.Output[Any]]
-StorageAccount.role_assignment_prefix -> str | None
-StorageAccount.previous_role_assignment_prefixes -> tuple[str | None, ...]
+StorageAccount.role_assignment_namespace -> str | None
+StorageAccount.previous_role_assignment_namespaces -> tuple[str | None, ...]
 endpoint_secret_names(config, naming) -> list[str]   # V4, without creating the account
 
 # az_iam/assignment.py
-IamAssignmentConfig.previous_name_prefixes: SkipJsonSchema[list[str | None]] = []
-role_assignment_name(stack, role, name_prefix=None) -> str
+IamAssignmentConfig.name_namespace: SkipJsonSchema[NameNamespace | None] = None  # ^[a-z0-9]+$
+IamAssignmentConfig.previous_name_namespaces: SkipJsonSchema[list[NameNamespace | None]] = []
+role_assignment_name(stack, role, name_prefix=None, namespace=None) -> str
+
+# az_app/container_app.py
+role_assignment_names(stack, config) -> list[str]   # what ContainerApp names config.azure_permissions
+ContainerApp(stack, config, opts=None, *, sibling_role_assignment_names=())
 
 # az_app/containerapp_env.py
 ManagedStorage.legacy_names: bool | None
@@ -230,9 +237,10 @@ ManagedStorage.account_name: str | None   # ^[a-z0-9]{3,24}$
 | Starting point | Config change | Expected preview |
 |---|---|---|
 | One account (any version) | none | no changes |
-| One account, adding more | existing account `legacy_names: true`, new accounts `false` | creates for the new accounts only. For state from before 0.100.1, also the component renamed through the alias. |
-| Several accounts deployed with 0.100.1–0.101.0 | `true` on one account, `false` on the others. Choose the one whose `storage_account` output other stacks read; without `exports_prefix` that was the last account in the list. | no creates or deletes. The `false` accounts' children are renamed through aliases, and they get new `{name}_storage_account` outputs. |
+| One account, adding more | existing account `legacy_names: true`, new accounts `false` | creates for the new accounts only. For state from before 0.100.1, also the component renamed through the alias, or created anew when a new account is named like the workload (section 3.1). |
+| Several accounts deployed with 0.100.1–0.101.0 | `true` on the account whose `storage_account` output other stacks read: without `exports_prefix` that is the last account in the list, since every account exported `storage_account` and the last export won. `false` on the others. Or give the accounts `exports_prefix` and update the stacks that read `storage_account`. Taking "the account deployed first" instead would silently point `storage_account` at another account. | no creates or deletes. The `false` accounts' children are renamed through aliases, and they get new `{name}_storage_account` outputs. Any choice keeps the resources (their legacy names were disjoint, or the stack could not deploy); only the output follows the flag. |
 | Move a legacy account to scoped names | `false` (alone, or next to accounts that do not share its legacy names) | renames only. Its endpoint secrets and output key change: update `env_secrets` and stack references. |
+| Move legacy names from alpha to beta | two updates: first `false` on every account, then `true` on beta. Never both flags in one update (section 4, "Not checkable"). | renames only in both. Between them no account has `blob-endpoint`, ... or `storage_account`: point `env_secrets` and stack references at `alpha-…`/`beta-…` and `{name}_storage_account` before the first update. After the second, beta has the legacy secrets and `storage_account`, and loses `beta-blob-endpoint`, ... and (in `app_zone`/`datazone`) `beta_storage_account`. A local engine replay kept all 12 child ids, and all 14 with an app's and a job's role assignments. |
 | Several accounts down to one | keep the remaining account's flag | deletes of the removed accounts only |
 | Preview shows a replace of a container, share, table, queue, `FileServiceProperties` or role assignment | `true` is on the wrong account | stop and move `true` |
 | Preview fails with "Duplicate resource alias" | two `false` accounts claim a resource from before | set `true` on the account that owns it |
@@ -256,7 +264,7 @@ ManagedStorage.account_name: str | None   # ^[a-z0-9]{3,24}$
 - [ ] Base examples show two accounts. Not done: the `development/` stacks are deployed examples, and changing their account lists would change those stacks.
 
 ## Non-Functional Requirements
-- **Backwards compatibility:** single-account configs (unset flag): zero diff. Proven by T0 together with facts 3 and 6. The only change to what is registered is one alias per child of a named account, and per `app_workload` storage role assignment of a named account, pointing to a scoped or prefixed name that no such stack has.
+- **Backwards compatibility:** single-account configs (unset flag): zero diff. Proven by T0 together with facts 3 and 6. The only change to what is registered is one alias per child of a named account, and per `app_workload` storage role assignment of a named account, pointing to a scoped name that no such stack has.
 - **Breaking:** a config with several accounts, valid in 0.100.1–0.101.0, must add `legacy_names`. Until it does, it fails validation; nothing is deployed differently. Commit with `!` and a `BREAKING CHANGE` footer.
 - **Security:** every account keeps its own SMB hardening and share soft delete. Wrong flags fail the preview instead of silently resetting them.
 - **Performance:** none.
@@ -264,7 +272,7 @@ ManagedStorage.account_name: str | None   # ^[a-z0-9]{3,24}$
 ## Edge Cases & Error Handling
 | Scenario | Expected Behavior |
 |---|---|
-| One account, flag unset | legacy names, identical registrations except the scoped-name aliases on children (and prefixed-name aliases on `app_workload` role assignments) of a named account (they do nothing) |
+| One account, flag unset | legacy names, identical registrations except the scoped-name aliases on children (and on `app_workload` role assignments) of a named account (they do nothing) |
 | One unnamed account with `false` | validation error (V3) |
 | Two accounts, a flag missing | validation error naming the accounts (V1) |
 | Two accounts with `true` | validation error (V2) |
@@ -274,6 +282,10 @@ ManagedStorage.account_name: str | None   # ^[a-z0-9]{3,24}$
 | Two scoped accounts, one owned `stfsp-{w}` (wrong flags) | the preview fails with "Duplicate resource alias"; no Azure change |
 | `true` on the account that was added (wrong flags) | the preview shows a replace of the other account's resources. Not detectable by the program; documented. |
 | Pre-0.100.1 state, adding a second account with flags | the legacy account's component claims `st-{workload}`; no component replace (better than #245) |
+| Pre-0.100.1 state, adding an account named like the workload | the legacy account does not alias `st-{workload}`, which is the new account's own component name; the legacy account gets a new component and keeps every resource |
+| `true` moved from alpha to beta in one update | creates, deletes and replaces of both accounts' children; documented, not detectable. Two updates rename only |
+| `app_workload`, account `app`, apps `api` and `app-api` | the assignments of `api` in namespace `app` are `iam-app.app-api-...`, distinct from `app-api`'s `iam-app-app-api-...`; no alias names another app's assignment |
+| An app's own permission with `name_prefix` naming it like another app's storage assignment | `deploy()` rejects the equal names; an alias to such a name is skipped |
 | `app_workload`, two accounts, apps reading `blob-endpoint` | the legacy account keeps `blob-endpoint`; the other gets `beta-blob-endpoint` |
 | App defines a secret `beta-blob-endpoint` | validation error (V4) |
 | CAE storages `datastore1` and `datastore2` | validation error suggesting `account_name` (V5) |
@@ -296,13 +308,16 @@ Goal: prove that single-account configs register exactly what they register toda
 
 - **Recorder** (`test/resource_recorder.py`): wraps `pulumi.runtime.mocks.MockMonitor.RegisterResource` and records, per registration:
   - the URN and the parent's URN as the engine computes them (the parent's full type chain), and the alias spec names that carry a `name`, with the URNs they would claim. azure-native's own version-type aliases are dropped. The mock's own URNs keep only the parent's last type, which reports false duplicates: in `app_zone`, the resource-group account and the managed-storage account both have `stfsp-workload-...` under different type chains.
+  - Every input as the engine receives it, secrets marked (`{"<secret>": value}`): the Azure names, `accountName`, `resourceGroupName`, role `scope`, `principalId` and `roleDefinitionId`, app secrets with their values, environment storage account keys, ...
+  - The options that decide replaces and deletes (`deleteBeforeReplace`, `protect`, `ignoreChanges`, ...).
   - For `azure-native:app:ContainerApp`/`Job`: `configuration.secrets[].name` and every container's `env[].secretRef`.
-  - Export keys, by monkeypatching `pulumi.export`.
+  - Export keys and resolved export values (with secret marking; a key exported twice keeps the last value, as Pulumi does), by monkeypatching `pulumi.export`.
 - **Mocks:**
-  - `StorageAccount` returns `primaryEndpoints` (with `microsoftEndpoints`).
+  - `StorageAccount` returns its account name as `name` and endpoints built from it (`https://{account}.blob...`, `microsoftEndpoints` and `internetEndpoints` with their routing suffixes), so a child or secret built from the wrong account shows. Resource groups, apps, jobs and environments return their Azure name.
+  - `listStorageAccountKeys` returns a key per account.
   - Apps return `identity.principalId`.
   - `pulumi:pulumi:StackReference` returns a `containerapp_env` output.
-  - `orbitcloud_graviton.az_iam.assignment.get_role_id_by_name` is patched to a constant; it otherwise calls Azure.
+  - `orbitcloud_graviton.az_iam.assignment.get_role_id_by_name` is patched to a role-specific id; it otherwise calls Azure.
   - `set_mocks(..., organization=...)`, `chdir(tmp_path)` (because `deploy()` writes `.stack_schema.json`), and cleared `get_azure_stack`/`get_entra_stack`/`known_stacks` caches.
 
   A probe of `app_workload.deploy()` under this setup recorded the resource group, component and alias, account, `FileServiceProperties`, container, share, ContainerApp, its secrets and its role assignment.
@@ -311,8 +326,9 @@ Goal: prove that single-account configs register exactly what they register toda
   - `app_zone.deploy()` and `datazone.deploy()`, each with an unnamed and a named account with those children; `app_zone` also with one managed storage with two shares.
   - `ContainerAppEnv` with one managed storage with two shares.
   - `app_workload.deploy()` with one Standard account (blob, queue and table permissions), one app and one job, unnamed and named.
-- **Golden file:** a JSON snapshot generated on origin/main (behind an opt-in environment variable), reviewed, and committed with the test. The test passes on main.
-- **After the change:** type, name, parent, component aliases, secret names and references, role-assignment names and export keys stay identical. A resource may gain exactly one alias, which must be its own scoped name (`{name}.` inserted) or, for a role assignment, its prefixed name (`iam-{name}-...`), and must not occur anywhere in the golden file. All recorded URNs are unique, and no alias claims another registration's URN.
+  - Since the review: 15 more cases, with an explicit account and stack `exports_prefix`, SFTP enabled, hierarchical namespace, SMB defaults on and off, two apps (one with its own `azure_permissions`) and a job, and account `app` with apps `api` and `app-api`. 27 cases in all.
+- **Golden file:** a JSON snapshot generated on origin/main (behind an opt-in environment variable), reviewed, and committed with the test. The test passes on main. It was regenerated on origin/main when the recorder started recording inputs, options and export values.
+- **After the change:** type, name, parent, every input, the replace and delete options, component aliases, secret names and references, export keys and export values stay identical. A resource may gain exactly one alias, which must be its own scoped name (`{name}.` inserted, for role assignments too), and must not occur anywhere in the golden file. All recorded URNs are unique, and no alias claims another registration's URN. A mutation that changes every container's Azure name (`container_name`) fails 26 of the 27 cases; the recorder before inputs were recorded let it pass.
 
 ### T1 Naming plan (pure unit tests)
 - Resolution: lone unset, `true` and `false`; several accounts require every flag (V1); at most one `true` (V2); unnamed accounts (V3).
@@ -338,8 +354,13 @@ Goal: prove that single-account configs register exactly what they register toda
 - Two managed storages with shares are accepted with flags (this replaces `test_two_managed_storages_with_file_shares_rejected`): separate `FileServiceProperties`, environment storages and exports.
 - V5: duplicate names, the 8-character prefix collision with an `account_name` fix, normalised storage-name collisions. `account_name` is used as the account name.
 
-### T5 Engine check (manual, no Azure)
-Re-run the local-backend experiment used for the facts above:
+### T5 Engine check (no Azure)
+`test/bases/orbitcloud_graviton/test_storage_upgrades_engine.py` replays recorded registrations in a real Pulumi engine with a local file backend (`test/pulumi_engine.py`): components keep their types, the data-bearing leaves become dynamic resources with random ids that are replaced when their recorded inputs change, so no provider plugin is needed. It runs when the `pulumi` and `uv` executables are on PATH and is skipped otherwise (as in CI). It checks:
+- the direct move of `true` from alpha to beta plans 6 creates, 6 deletes and 6 replaces, and the two-update move renames only and keeps every id;
+- a stack from before 0.100.1 that adds an account named like the workload keeps every id of the existing account;
+- adding app `api` next to app `app-api` (account `app`) only creates the new app's assignments.
+
+The original component-only experiment for the facts above:
 1. Write a component-only Python program.
 2. Set `PULUMI_BACKEND_URL=file://...` and `PULUMI_CONFIG_PASSPHRASE`, and use a pip-seeded venv with pulumi 3.281.
 3. Check these variants:
@@ -354,14 +375,18 @@ Repeat it when the CLI or SDK is upgraded across a minor version that touches al
 
 ## Implementation Commits
 1. `test(az_storage): pin resource names of single-account storage stacks` (T0, the recorder and the golden file; passes on main)
-2. `feat(az_iam): alias role assignments to the names of earlier name prefixes`: `role_assignment_name()`, `IamAssignmentConfig.previous_name_prefixes`, `ContainerApp` aliases
+2. `feat(az_iam): alias role assignments to the names of earlier name prefixes`: `role_assignment_name()`, `IamAssignmentConfig.previous_name_prefixes`, `ContainerApp` aliases (later reworked into name namespaces; see "Changes during implementation")
 3. `feat(az_storage)!: name storage child resources per account`: naming plan, component, V1–V5, outputs, `app_workload` secrets and role-assignment prefixes, `ManagedStorage` fields, T1–T4, README. The `BREAKING CHANGE` footer says that lists of several accounts must set `legacy_names`.
 
 The draft planned separate commits for `app_workload` and `ContainerAppEnv`. Once a list of several accounts needs flags, the #245 tests of those two setups fail until their callers pass the flags, so they ship with the storage change.
 
 ## Changes during implementation
-- **Role assignments of a named legacy account alias their prefixed names**, like its other children alias their scoped names (section 3.1). The plumbing field is `previous_name_prefixes: list[str | None]` instead of `alias_without_name_prefix: bool`, so it carries both directions.
-- **The alias skip rule for role assignments is per app**, not per list: an alias is skipped when another assignment of the same app has that name now. This covers the legacy account granting the same role (the draft's rule) and also an app whose own `azure_permissions` produce the name, which the draft missed and which would have failed the preview with "Duplicate resource alias".
+- **Role assignments of a named legacy account alias their scoped names**, like its other children (section 3.1). The plumbing field is a list of earlier namespaces (`previous_name_namespaces: list[str | None]`) instead of `alias_without_name_prefix: bool`, so it carries both directions.
+- **The alias skip rule for role assignments covers all apps**, not the list: an alias is skipped when an assignment of the same app, or of another app (job) under the same parent, has that name now. The first implementation only looked at the same app.
+- **Scoped role assignments are named in a namespace, `iam-{name}.{app}-...`** (`IamAssignmentConfig.name_namespace` and `previous_name_namespaces`), not with `name_prefix` (`iam-{name}-{app}-...`). A review found that the hyphen made the names ambiguous: with account `app`, adding app `api` next to app `app-api` gave the new assignments the alias `iam-app-app-api-...`, the existing assignment of `app-api`, so Pulumi failed the update with "Duplicate resource URN ... conflicting with alias" (and `delete_before_replace` makes a partial update unsafe). A scoped account `app` next to a legacy one also gave app `api` the legacy names of app `app-api`. With the dot the names are disjoint by construction, and V4 no longer compares `(name_prefix, role)` pairs of scoped accounts.
+- **The component alias is skipped when another account is named like the workload** (section 3.1). The review found that a stack from before 0.100.1 adding an account named like the workload failed with "Duplicate resource URN ... conflicting with alias". Rejecting that config was considered, but it would also reject the second step of the two-step route (upgrade the existing account alone, then add the new one), which has the same config and works.
+- **The upgrade guidance tells the two upgrades apart**: adding accounts to a stack with one (that account keeps legacy names) and a stack that already has several (the account whose `storage_account` output other stacks read, the last one without `exports_prefix`). The first wording, "the account deployed first", would have moved `storage_account` to another account for the second kind of stack.
+- **T0 records inputs, options and export values**, with mocks that return each account's own name and endpoints. A review showed that changing every container's Azure name left the first snapshot passing.
 - **`resolve_legacy_names` takes `(name, flag)` pairs**, so `ContainerAppEnvConfig` applies V1–V3 to managed storages with the same code and messages ("Several managed storages share this parent...").
 - **`endpoint_secret_names(config, naming)`** gives V4 the secret names without creating the account.
 - **T0 records engine URNs** and runs the real `app_zone`/`datazone` `deploy()` (section T0).

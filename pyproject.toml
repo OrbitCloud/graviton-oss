@@ -1,6 +1,6 @@
 [project]
 name = "orbitcloud_graviton"
-version = "0.100.0"
+version = "0.100.1"
 description = "Python Infrastructure-as-Code development kit for Azure, built on Pulumi"
 readme = "README.md"
 license = "MIT"

@@ -68,13 +68,15 @@ class StorageAccountNaming:
         return key if self.legacy else f"{self.account}-{key}"
 
     @property
-    def role_assignment_prefix(self) -> str | None:
-        """`IamAssignmentConfig.name_prefix` for the account's app role assignments."""
+    def role_assignment_namespace(self) -> str | None:
+        """`IamAssignmentConfig.name_namespace` for the account's app role assignments: none
+        with legacy names (`iam-{app}-{role}-...`), else the account name, which a dot joins to
+        the rest (`iam-alpha.{app}-{role}-...`), so the name never equals a legacy one."""
         return None if self.legacy else self.account
 
     @property
-    def previous_role_assignment_prefixes(self) -> tuple[str | None, ...]:
-        """Name prefixes the account's app role assignments had with the other kind of names."""
+    def previous_role_assignment_namespaces(self) -> tuple[str | None, ...]:
+        """Namespaces the account's app role assignments had with the other kind of names."""
         if self.legacy:
             return (self.account,) if self.account else ()
         return (None,)
@@ -91,10 +93,37 @@ def _label(name: str | None, noun: str) -> str:
     return name if name is not None else f"the {noun.split()[-1]} without a name"
 
 
+SEVERAL_DEPLOYED_ACCOUNTS = (
+    "If the stack already has several of these accounts (deployed with 0.100.1 to 0.101.0), "
+    "the accounts set to false keep their resources, renamed through aliases, but the "
+    "storage_account output moves to the account set to true: set it on the account whose "
+    "storage_account output other stacks read, which without exports_prefix is the last "
+    "account in the list, or give the accounts exports_prefix and update those stacks."
+)
+"""What the `legacy_names` messages say about a stack that has deployed several accounts."""
+
+
+def _choose_legacy(noun: str, several_deployed: str) -> str:
+    kind = noun.split()[-1]
+    return (
+        f"If the stack has deployed one of these {kind}s, set true on it and false on the "
+        f"{kind}s you add. {several_deployed} A stack that has none of them yet may set false "
+        "on all."
+    )
+
+
 def resolve_legacy_names(
-    accounts: Sequence[tuple[str | None, bool | None]], *, noun: str = "storage account"
+    accounts: Sequence[tuple[str | None, bool | None]],
+    *,
+    noun: str = "storage account",
+    several_deployed: str = SEVERAL_DEPLOYED_ACCOUNTS,
 ) -> list[bool]:
     """Decide, for each `(name, legacy_names)` of one list, whether it keeps legacy names.
+
+    Args:
+        noun: What the list holds, for the messages.
+        several_deployed: What the messages tell a stack that has deployed several of them
+            before the flag existed.
 
     Raises:
         ValueError: several accounts and a flag is missing, more than one account sets
@@ -113,18 +142,15 @@ def resolve_legacy_names(
     missing = [_label(name, noun) for name, flag in accounts if flag is None]
     if missing:
         raise ValueError(
-            f"Several {noun}s share this parent, so set legacy_names on each: true on the "
-            f"{noun.split()[-1]} that was deployed before the others were added (it keeps its "
-            "resource names, endpoint secrets and outputs), false on the "
-            f"{noun.split()[-1]}s you add. Missing on: {', '.join(missing)}."
+            f"Several {noun}s share this parent, so set legacy_names on each, true on at most "
+            f"one. {_choose_legacy(noun, several_deployed)} Missing on: {', '.join(missing)}."
         )
 
     legacy = [_label(name, noun) for name, flag in accounts if flag]
     if len(legacy) > 1:
         raise ValueError(
-            f"Only one {noun} may set legacy_names: true, got: {', '.join(legacy)}. Keep it on "
-            f"the {noun.split()[-1]} that was deployed before the others were added, and set "
-            "false on the others."
+            f"Only one {noun} may set legacy_names: true, got: {', '.join(legacy)}. "
+            f"{_choose_legacy(noun, several_deployed)}"
         )
 
     if any(name is None and flag is False for name, flag in accounts):

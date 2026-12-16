@@ -211,47 +211,49 @@ class TestContainerAppEnvConfigStorage:
         assert len(config.storage) == 2
 
     def test_several_managed_storages_must_set_legacy_names(self) -> None:
+        """Every storage exports its own output, so an environment that already has several
+        may keep legacy names on any one."""
+        storages = [
+            ManagedStorage(name="data", file_shares=[]),
+            ManagedStorage(name="logs", file_shares=[]),
+        ]
         with pytest.raises(
             ValidationError,
-            match=r"Several managed storages share this parent.*Missing on: data, logs",
+            match=(
+                r"Several managed storages share this parent.*every storage keeps its own "
+                r"cae_storage_\{name\} output, so set true on any one of them.*"
+                r"Missing on: data, logs"
+            ),
         ):
-            ContainerAppEnvConfig(
-                storage=[
-                    ManagedStorage(name="data", file_shares=[]),
-                    ManagedStorage(name="logs", file_shares=[]),
-                ]
-            )
+            ContainerAppEnvConfig(storage=storages)
 
     def test_one_managed_storage_keeps_legacy_names(self) -> None:
+        storages = [
+            ManagedStorage(name="data", file_shares=[], legacy_names=True),
+            ManagedStorage(name="logs", file_shares=[], legacy_names=True),
+        ]
         with pytest.raises(ValidationError, match="Only one managed storage may set"):
-            ContainerAppEnvConfig(
-                storage=[
-                    ManagedStorage(name="data", file_shares=[], legacy_names=True),
-                    ManagedStorage(name="logs", file_shares=[], legacy_names=True),
-                ]
-            )
+            ContainerAppEnvConfig(storage=storages)
 
     def test_managed_storage_names_must_be_unique(self) -> None:
+        storages = [
+            ManagedStorage(name="data", file_shares=[], legacy_names=True),
+            ManagedStorage(name="data", file_shares=[], legacy_names=False),
+        ]
         with pytest.raises(ValidationError, match=r"Managed storage names must be unique.*data"):
-            ContainerAppEnvConfig(
-                storage=[
-                    ManagedStorage(name="data", file_shares=[], legacy_names=True),
-                    ManagedStorage(name="data", file_shares=[], legacy_names=False),
-                ]
-            )
+            ContainerAppEnvConfig(storage=storages)
 
     def test_derived_account_names_must_differ(self) -> None:
         """Account names keep the first 8 letters and digits of the storage name."""
+        storages = [
+            ManagedStorage(name="datastore1", file_shares=[], legacy_names=True),
+            ManagedStorage(name="datastore2", file_shares=[], legacy_names=False),
+        ]
         with pytest.raises(
             ValidationError,
             match=r"datastore1, datastore2 get the same storage account name.*set account_name",
         ):
-            ContainerAppEnvConfig(
-                storage=[
-                    ManagedStorage(name="datastore1", file_shares=[], legacy_names=True),
-                    ManagedStorage(name="datastore2", file_shares=[], legacy_names=False),
-                ]
-            )
+            ContainerAppEnvConfig(storage=storages)
 
     def test_account_name_resolves_a_derived_name_collision(self) -> None:
         config = ContainerAppEnvConfig(
@@ -268,37 +270,27 @@ class TestContainerAppEnvConfigStorage:
         assert config.storage is not None
 
     def test_account_names_must_differ(self) -> None:
+        storages = [
+            ManagedStorage(name="a", file_shares=[], legacy_names=True, account_name="stshared"),
+            ManagedStorage(name="b", file_shares=[], legacy_names=False, account_name="stshared"),
+        ]
         with pytest.raises(ValidationError, match="get the same storage account name"):
-            ContainerAppEnvConfig(
-                storage=[
-                    ManagedStorage(
-                        name="a", file_shares=[], legacy_names=True, account_name="stshared"
-                    ),
-                    ManagedStorage(
-                        name="b", file_shares=[], legacy_names=False, account_name="stshared"
-                    ),
-                ]
-            )
+            ContainerAppEnvConfig(storage=storages)
 
     def test_environment_storage_names_must_differ(self) -> None:
         """`{storage}-{share}` names the environment storage."""
+        storages = [
+            ManagedStorage(
+                name="a-b", file_shares=[ManagedStorageFileShare(name="c")], legacy_names=True
+            ),
+            ManagedStorage(
+                name="a", file_shares=[ManagedStorageFileShare(name="b_c")], legacy_names=False
+            ),
+        ]
         with pytest.raises(
             ValidationError, match=r"environment storage names must be unique.*a-b-c"
         ):
-            ContainerAppEnvConfig(
-                storage=[
-                    ManagedStorage(
-                        name="a-b",
-                        file_shares=[ManagedStorageFileShare(name="c")],
-                        legacy_names=True,
-                    ),
-                    ManagedStorage(
-                        name="a",
-                        file_shares=[ManagedStorageFileShare(name="b_c")],
-                        legacy_names=False,
-                    ),
-                ]
-            )
+            ContainerAppEnvConfig(storage=storages)
 
     def test_tags_defaults_to_none(self) -> None:
         config = ContainerAppEnvConfig()
@@ -569,7 +561,8 @@ class TestSeveralManagedStoragesWithFileShares:
     """Two managed storages with file shares deploy side by side."""
 
     @pytest.fixture(scope="class")
-    def recording(self):
+    @classmethod
+    def recording(cls):
         def program() -> None:
             ContainerAppEnv(
                 stack=AzureStack(

@@ -44,19 +44,58 @@ class TestResolveLegacyNames:
         assert resolve_legacy_names([]) == []
 
     def test_several_accounts_must_all_set_the_flag(self) -> None:
+        accounts = [("alpha", None), ("beta", False), (None, None)]
         with pytest.raises(
             ValueError,
             match=(
-                r"(?s)Several storage accounts share this parent, so set legacy_names on each: "
-                r"true on the account that was deployed before the others were added.*"
-                r"Missing on: alpha, the account without a name\."
+                r"Several storage accounts share this parent, so set legacy_names on each, "
+                r"true on at most one\..*Missing on: alpha, the account without a name\.$"
             ),
         ):
-            resolve_legacy_names([("alpha", None), ("beta", False), (None, None)])
+            resolve_legacy_names(accounts)
 
     def test_at_most_one_account_keeps_legacy_names(self) -> None:
         with pytest.raises(ValueError, match="Only one storage account may set legacy_names: true"):
             resolve_legacy_names([("alpha", True), ("beta", True)])
+
+    @pytest.mark.parametrize(
+        "accounts",
+        [[("alpha", None), ("beta", None)], [("alpha", True), ("beta", True)]],
+        ids=["flags-missing", "two-true"],
+    )
+    def test_messages_tell_which_account_keeps_legacy_names(
+        self, accounts: list[tuple[str, bool | None]]
+    ) -> None:
+        """Adding to a stack with one account: that account. A stack that already has several:
+        the account that wrote `storage_account` (the last one, without exports_prefix), or
+        another account would take over that output."""
+        with pytest.raises(ValueError) as error:
+            resolve_legacy_names(accounts)
+        message = str(error.value)
+        assert (
+            "If the stack has deployed one of these accounts, set true on it and false on the "
+            "accounts you add." in message
+        )
+        assert (
+            "If the stack already has several of these accounts (deployed with 0.100.1 to "
+            "0.101.0), the accounts set to false keep their resources, renamed through aliases, "
+            "but the storage_account output moves to the account set to true: set it on the "
+            "account whose storage_account output other stacks read, which without "
+            "exports_prefix is the last account in the list, or give the accounts "
+            "exports_prefix and update those stacks." in message
+        )
+
+    def test_managed_storage_messages_leave_out_the_storage_account_output(self) -> None:
+        """Every managed storage exports `cae_storage_{name}`, so any one may keep legacy
+        names."""
+        storages = [("data", None), ("logs", None)]
+        with pytest.raises(ValueError) as error:
+            resolve_legacy_names(
+                storages, noun="managed storage", several_deployed="Any one of them."
+            )
+        message = str(error.value)
+        assert "set true on it and false on the storages you add. Any one of them." in message
+        assert "storage_account output" not in message
 
     def test_unnamed_account_in_a_list_must_keep_legacy_names(self) -> None:
         with pytest.raises(
@@ -137,17 +176,18 @@ class TestChildNames:
         assert LEGACY_NAMED.endpoint_secret("blob-endpoint") == "blob-endpoint"
         assert SCOPED.endpoint_secret("blob-endpoint") == "alpha-blob-endpoint"
 
-    def test_role_assignment_prefixes(self) -> None:
-        assert LEGACY.role_assignment_prefix is None
-        assert LEGACY_NAMED.role_assignment_prefix is None
-        assert SCOPED.role_assignment_prefix == "alpha"
+    def test_role_assignment_namespaces(self) -> None:
+        assert LEGACY.role_assignment_namespace is None
+        assert LEGACY_NAMED.role_assignment_namespace is None
+        assert SCOPED.role_assignment_namespace == "alpha"
 
-    def test_previous_role_assignment_prefixes(self) -> None:
-        """A scoped account's assignments alias their unprefixed names; a named legacy
-        account's alias their prefixed ones (it may have used scoped names before)."""
-        assert LEGACY.previous_role_assignment_prefixes == ()
-        assert LEGACY_NAMED.previous_role_assignment_prefixes == ("alpha",)
-        assert SCOPED.previous_role_assignment_prefixes == (None,)
+    def test_previous_role_assignment_namespaces(self) -> None:
+        """A scoped account's assignments alias their names without a namespace; a named
+        legacy account's alias their names in its namespace (it may have used scoped names
+        before)."""
+        assert LEGACY.previous_role_assignment_namespaces == ()
+        assert LEGACY_NAMED.previous_role_assignment_namespaces == ("alpha",)
+        assert SCOPED.previous_role_assignment_namespaces == (None,)
 
     @pytest.mark.parametrize(
         ("naming", "explicit", "prefix"),
@@ -210,7 +250,7 @@ class TestNamesAreDisjoint:
             return StorageAccountNaming(legacy=False, account=account).part(child)
 
         assert part(*first) != part(*second)
-        assert part(*first) == part(*first)
+        assert part(*first) == ".".join(first)
 
 
 # ---------------------------------------------------------------------------
@@ -266,8 +306,9 @@ class TestPlanStorageNaming:
         assert naming == StorageAccountNaming(legacy=False, account="alpha")
 
     def test_invalid_flags_raise(self) -> None:
+        configs = [_config(name="alpha"), _config(name="beta", legacy_names=False)]
         with pytest.raises(ValueError, match="Missing on: alpha"):
-            plan_storage_naming([_config(name="alpha"), _config(name="beta", legacy_names=False)])
+            plan_storage_naming(configs)
 
     def test_legacy_account_claims_the_component_alias_in_a_list(self) -> None:
         alpha, beta = plan_storage_naming(

@@ -27,6 +27,13 @@ from orbitcloud_graviton.pulumi_lib import AzureStack, DomainName, fmt_name
 from ._env_schema import ConsumptionProfile, DedicatedProfile, WorkloadProfile
 from .certificate import CertificateConfig, certificate
 
+SEVERAL_DEPLOYED_MANAGED_STORAGES = (
+    "If the environment already has several of these storages, the storages set to false keep "
+    "their resources, renamed through aliases, and every storage keeps its own "
+    "cae_storage_{name} output, so set true on any one of them."
+)
+"""What the `legacy_names` messages say about an environment with several managed storages."""
+
 
 class ManagedStorageFileShare(BaseModel):
     name: str
@@ -47,8 +54,9 @@ class ManagedStorage(BaseModel):
         description=(
             "Keep the resource names this storage's account had before names were scoped per "
             "account. A single managed storage keeps them unless this is false. With several, "
-            "set it on each: true on the storage that was deployed before the others were "
-            "added, false on the storages you add."
+            "set it on each and true on at most one. Adding storages to an environment that "
+            "has one: true on that storage, false on the storages you add. An environment "
+            "that already has several: any one of them."
         ),
     )
     account_name: str | None = Field(
@@ -140,14 +148,16 @@ class ContainerAppEnvConfig(BaseModel):
         return m
 
     @model_validator(mode="after")
-    def unique_storage_names(m: "ContainerAppEnvConfig") -> "ContainerAppEnvConfig":
-        storages = m.storage or []
+    def unique_storage_names(self) -> "ContainerAppEnvConfig":
+        storages = self.storage or []
         duplicates = sorted(n for n, c in Counter(ms.name for ms in storages).items() if c > 1)
         if duplicates:
             raise ValueError(f"Managed storage names must be unique, duplicated: {duplicates}")
 
         resolve_legacy_names(
-            [(ms.name, ms.legacy_names) for ms in storages], noun="managed storage"
+            [(ms.name, ms.legacy_names) for ms in storages],
+            noun="managed storage",
+            several_deployed=SEVERAL_DEPLOYED_MANAGED_STORAGES,
         )
 
         # Derived account names share `env`, so equal prefixes mean equal names. The full
@@ -168,7 +178,7 @@ class ContainerAppEnvConfig(BaseModel):
                 "Container App environment storage names must be unique, duplicated: "
                 f"{duplicates}. They are built from the managed storage and file share names."
             )
-        return m
+        return self
 
     model_config = ConfigDict(arbitrary_types_allowed=True, extra="forbid")
 

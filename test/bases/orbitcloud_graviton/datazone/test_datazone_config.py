@@ -36,31 +36,37 @@ class TestDataZoneBaseConfigStorageAccounts:
             )
 
     def test_several_accounts_need_legacy_names(self) -> None:
-        with pytest.raises(ValidationError, match="set legacy_names on each.*Missing on: beta"):
-            DataZoneBaseConfig(
-                storage_accounts=[
-                    StorageAccountConfig(name="alpha", legacy_names=True),
-                    StorageAccountConfig(name="beta"),
-                ]
-            )
+        """The message says which account keeps legacy names in an upgraded stack: the one
+        that wrote `storage_account`, the last one without exports_prefix."""
+        accounts = [
+            StorageAccountConfig(name="alpha", legacy_names=True),
+            StorageAccountConfig(name="beta"),
+        ]
+        with pytest.raises(
+            ValidationError,
+            match=(
+                r"set legacy_names on each.*account whose storage_account output other stacks "
+                r"read, which without exports_prefix is the last account in the list.*"
+                r"Missing on: beta"
+            ),
+        ):
+            DataZoneBaseConfig(storage_accounts=accounts)
 
     def test_one_account_keeps_legacy_names(self) -> None:
+        accounts = [
+            StorageAccountConfig(name="alpha", legacy_names=True),
+            StorageAccountConfig(name="beta", legacy_names=True),
+        ]
         with pytest.raises(ValidationError, match="Only one storage account may set"):
-            DataZoneBaseConfig(
-                storage_accounts=[
-                    StorageAccountConfig(name="alpha", legacy_names=True),
-                    StorageAccountConfig(name="beta", legacy_names=True),
-                ]
-            )
+            DataZoneBaseConfig(storage_accounts=accounts)
 
     def test_unnamed_account_must_keep_legacy_names(self) -> None:
+        accounts = [
+            StorageAccountConfig(legacy_names=False),
+            StorageAccountConfig(name="beta", legacy_names=False),
+        ]
         with pytest.raises(ValidationError, match="without a name must set legacy_names: true"):
-            DataZoneBaseConfig(
-                storage_accounts=[
-                    StorageAccountConfig(legacy_names=False),
-                    StorageAccountConfig(name="beta", legacy_names=False),
-                ]
-            )
+            DataZoneBaseConfig(storage_accounts=accounts)
 
 
 SHARED_CHILDREN = {"storage_containers": ["data"], "file_shares": [{"name": "share"}]}
@@ -70,7 +76,8 @@ class TestDataZoneBaseConfigTwoAccountsDeploy:
     """Two accounts with the same container and file share deploy side by side."""
 
     @pytest.fixture(scope="class")
-    def recording(self, tmp_path_factory: pytest.TempPathFactory) -> Iterator[Recording]:
+    @classmethod
+    def recording(cls, tmp_path_factory: pytest.TempPathFactory) -> Iterator[Recording]:
         config = {
             "storage_accounts": [
                 {"name": "alpha", "legacy_names": True, **SHARED_CHILDREN},

@@ -1,3 +1,10 @@
+## v0.99.1 (2026-12-16)
+
+### Fix
+
+- **az_network**: handle optional NIC ip_configurations in private_ip export
+- **az_network**: read service tags from azure-mgmt-network 33 models
+
 ## v0.99.0 (2026-09-17)
 
 ### Feat

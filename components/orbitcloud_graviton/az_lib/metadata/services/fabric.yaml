@@ -1,0 +1,9 @@
+azure_namespace: Microsoft.Fabric
+resources:
+  FabricCapacity:
+    naming:
+      prefix: fc
+      alphanumeric: true
+      lowercase: true
+      max_length: 63
+    namespace: Microsoft.Fabric/capacities

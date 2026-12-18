@@ -1,3 +1,4 @@
+from collections.abc import Collection
 from pathlib import Path
 from typing import Any
 
@@ -7,6 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from orbitcloud_graviton.az_acr.outputs import AdminUserEnabledRegistryOutput
 from orbitcloud_graviton.az_iam import IamAssignmentConfig, iam_assignment
+from orbitcloud_graviton.az_iam.assignment import role_assignment_name
 from orbitcloud_graviton.az_lib.types import AzureIdRef, DictRef, StrRef
 from orbitcloud_graviton.az_network import DnsZone, DnsZoneConfig
 from orbitcloud_graviton.az_network.dns_zone import DnsZoneStack
@@ -108,15 +110,49 @@ class ContainerAppJobConfig(ContainerAppBaseConfig):
     )
 
 
+def _name_prefix(app_name: str, perm: IamAssignmentConfig) -> str:
+    return f"{perm.name_prefix}-{app_name}" if perm.name_prefix else app_name
+
+
+def _role_assignment_name(
+    stack: AzureStack, app_name: str, perm: IamAssignmentConfig, namespace: str | None
+) -> str:
+    return role_assignment_name(stack, perm.role, _name_prefix(app_name, perm), namespace)
+
+
+def role_assignment_names(stack: AzureStack, config: ContainerAppBaseConfig) -> list[str]:
+    """The Pulumi names `ContainerApp` gives the role assignments of `config.azure_permissions`,
+    without creating the app."""
+    app_name = stack.name_for(resource_type=app.ContainerApp, workload_name=config.name)
+    return [
+        _role_assignment_name(stack, app_name, perm, perm.name_namespace)
+        for perm in config.azure_permissions or []
+    ]
+
+
 class ContainerApp(pulumi.ComponentResource):
+    """A Container App, or a Container App Job for a `ContainerAppJobConfig`.
+
+    Args:
+        sibling_role_assignment_names: The role assignment names (`role_assignment_names`) of
+            the other apps, or the other jobs, under the same parent. Their role assignments
+            have the same parent type chain, so an alias to one of these names would claim
+            that app's assignment; no assignment of this app aliases them.
+    """
+
     def __init__(
         self,
         stack: AzureStack,
         config: ContainerAppConfig | ContainerAppJobConfig,
         opts: pulumi.ResourceOptions | None = None,
+        *,
+        sibling_role_assignment_names: Collection[str] = (),
     ) -> None:
         self.stack: AzureStack = stack
         self.config: ContainerAppConfig | ContainerAppJobConfig = config
+        self._sibling_role_assignment_names: frozenset[str] = frozenset(
+            sibling_role_assignment_names
+        )
 
         super().__init__(
             "Graviton:ContainerApp",
@@ -459,19 +495,29 @@ class ContainerApp(pulumi.ComponentResource):
 
     def _azure_permissions(self) -> None:
         if self.config.azure_permissions:
+            # An alias to a name another assignment has now (of this app, or of a sibling app
+            # with the same parent type chain) would claim that assignment; skip those.
+            taken = set(role_assignment_names(self.stack, self.config))
+            taken |= self._sibling_role_assignment_names
             for perm in self.config.azure_permissions:
+                previous_names = {
+                    _role_assignment_name(self.stack, self.app_name, perm, namespace)
+                    for namespace in perm.previous_name_namespaces
+                }
+                aliases = [pulumi.Alias(name=name) for name in sorted(previous_names - taken)]
                 iam_assignment(
                     stack=self.stack,
                     config=IamAssignmentConfig(
-                        name_prefix=f"{perm.name_prefix}-{self.app_name}"
-                        if perm.name_prefix
-                        else self.app_name,
+                        name_prefix=_name_prefix(self.app_name, perm),
                         role=perm.role,
                         scope=perm.scope,
                         description=perm.description,
+                        name_namespace=perm.name_namespace,
                     ),
                     principal_id=self.app.identity.principal_id,
-                    opts=pulumi.ResourceOptions(parent=self.app, delete_before_replace=True),
+                    opts=pulumi.ResourceOptions(
+                        parent=self.app, delete_before_replace=True, aliases=aliases or None
+                    ),
                 )
 
     def _outputs(self) -> None:

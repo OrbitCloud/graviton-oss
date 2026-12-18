@@ -1,3 +1,4 @@
+from collections import Counter
 from typing import Any, Literal
 
 import pulumi
@@ -20,10 +21,18 @@ from orbitcloud_graviton.az_storage import (
     StorageAccountFileShareConfig,
     create_storage_accounts,
 )
+from orbitcloud_graviton.az_storage.naming import resolve_legacy_names
 from orbitcloud_graviton.pulumi_lib import AzureStack, DomainName, fmt_name
 
 from ._env_schema import ConsumptionProfile, DedicatedProfile, WorkloadProfile
 from .certificate import CertificateConfig, certificate
+
+SEVERAL_DEPLOYED_MANAGED_STORAGES = (
+    "If the environment already has several of these storages, the storages set to false keep "
+    "their resources, renamed through aliases, and every storage keeps its own "
+    "cae_storage_{name} output, so set true on any one of them."
+)
+"""What the `legacy_names` messages say about an environment with several managed storages."""
 
 
 class ManagedStorageFileShare(BaseModel):
@@ -40,8 +49,49 @@ class ManagedStorage(BaseModel):
     type: Literal["SMB", "NFS"] | None = None
     sku: storage.SkuName = storage.SkuName.STANDARD_ZRS
     allowed_private_subnets: list[AzureIdRef] | None = None
+    legacy_names: bool | None = Field(
+        default=None,
+        description=(
+            "Keep the resource names this storage's account had before names were scoped per "
+            "account. A single managed storage keeps them unless this is false. With several, "
+            "set it on each and true on at most one. Adding storages to an environment that "
+            "has one: true on that storage, false on the storages you add. An environment "
+            "that already has several: any one of them."
+        ),
+    )
+    account_name: str | None = Field(
+        default=None,
+        pattern=r"^[a-z0-9]{3,24}$",
+        description=(
+            "Storage account name: 3-24 lowercase letters and digits, globally unique. "
+            "Defaults to stcae{first 8 letters and digits of name}{env}001."
+        ),
+    )
 
     model_config = ConfigDict(arbitrary_types_allowed=True, extra="forbid")
+
+    @property
+    def account_name_prefix(self) -> str:
+        """The part of the derived account name that comes from `name`."""
+        return "".join(c for c in self.name if c.isalnum()).lower()[:8]
+
+    def account_name_for(self, env: str) -> str:
+        return self.account_name or f"stcae{self.account_name_prefix}{env}001"
+
+    def environment_storage_name(self, share: ManagedStorageFileShare) -> str:
+        """`{name}-{share}`, lowercase, underscores to hyphens, at most 50 characters."""
+        return f"{self.name}-{share.name}".lower().replace("_", "-")[:50]
+
+
+def _same_account_names(groups: dict[str, list[str]]) -> str | None:
+    clashes = [
+        f"{', '.join(storages)} get the same storage account name {account}"
+        for account, storages in groups.items()
+        if len(storages) > 1
+    ]
+    if not clashes:
+        return None
+    return f"Managed storages {'; '.join(clashes)}; set account_name on all but one of them."
 
 
 class CustomDomainConfig(BaseModel):
@@ -98,16 +148,37 @@ class ContainerAppEnvConfig(BaseModel):
         return m
 
     @model_validator(mode="after")
-    def one_storage_with_file_shares(m: "ContainerAppEnvConfig") -> "ContainerAppEnvConfig":
-        # A storage account with file shares creates FileServiceProperties named after the
-        # workload, not the account, so a second one gets the same Pulumi URN.
-        with_shares = [managed.name for managed in m.storage or [] if managed.file_shares]
-        if len(with_shares) > 1:
+    def unique_storage_names(self) -> "ContainerAppEnvConfig":
+        storages = self.storage or []
+        duplicates = sorted(n for n, c in Counter(ms.name for ms in storages).items() if c > 1)
+        if duplicates:
+            raise ValueError(f"Managed storage names must be unique, duplicated: {duplicates}")
+
+        resolve_legacy_names(
+            [(ms.name, ms.legacy_names) for ms in storages],
+            noun="managed storage",
+            several_deployed=SEVERAL_DEPLOYED_MANAGED_STORAGES,
+        )
+
+        # Derived account names share `env`, so equal prefixes mean equal names. The full
+        # names, overrides against derived ones, are checked when the accounts are created.
+        accounts: dict[str, list[str]] = {}
+        for ms in storages:
+            account = ms.account_name or f"stcae{ms.account_name_prefix}{{env}}001"
+            accounts.setdefault(account, []).append(ms.name)
+        if message := _same_account_names(accounts):
+            raise ValueError(message)
+
+        env_storages = Counter(
+            ms.environment_storage_name(share) for ms in storages for share in ms.file_shares
+        )
+        duplicates = sorted(n for n, c in env_storages.items() if c > 1)
+        if duplicates:
             raise ValueError(
-                f"Only one managed storage may define file shares, got {with_shares}: their "
-                "storage accounts would create FileServiceProperties with the same name."
+                "Container App environment storage names must be unique, duplicated: "
+                f"{duplicates}. They are built from the managed storage and file share names."
             )
-        return m
+        return self
 
     model_config = ConfigDict(arbitrary_types_allowed=True, extra="forbid")
 
@@ -291,6 +362,12 @@ class ContainerAppEnv(pulumi.ComponentResource):
         if not self.config.storage:
             return None
 
+        accounts: dict[str, list[str]] = {}
+        for managed in self.config.storage:
+            accounts.setdefault(managed.account_name_for(self.stack.env), []).append(managed.name)
+        if message := _same_account_names(accounts):
+            raise ValueError(message)
+
         return create_storage_accounts(
             stack=self.stack,
             configs=[self._storage_account_config(managed) for managed in self.config.storage],
@@ -314,12 +391,9 @@ class ContainerAppEnv(pulumi.ComponentResource):
                 else:
                     subnets.append(sid)  # Output[str] can't be deduped at plan time
 
-        # Sanitize: lowercase, strip non-alphanumeric characters for valid Azure storage account names
-        sanitized_name = "".join(c for c in managed.name if c.isalnum()).lower()
-        sa_name = f"stcae{sanitized_name[:8]}{self.stack.env}001"
-
         return StorageAccountConfig(
-            name=sa_name,
+            name=managed.account_name_for(self.stack.env),
+            legacy_names=managed.legacy_names,
             kind=storage.Kind.STORAGE_V2,
             sku=managed.sku,
             hierarchical_namespace=True,
@@ -340,8 +414,7 @@ class ContainerAppEnv(pulumi.ComponentResource):
 
         for managed, sa in zip(self.config.storage, self.storage_accounts, strict=True):
             for share in managed.file_shares:
-                # Build storage name: {storage_name}-{share_name}, lowercase, underscores to hyphens, max 50 chars
-                storage_name = f"{managed.name}-{share.name}".lower().replace("_", "-")[:50]
+                storage_name = managed.environment_storage_name(share)
 
                 # Retrieve storage account keys as a secret (use _output variant for Output[str] args)
                 account_key = storage.list_storage_account_keys_output(

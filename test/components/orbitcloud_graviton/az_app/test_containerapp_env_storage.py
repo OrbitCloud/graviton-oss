@@ -2,6 +2,7 @@ import importlib.util
 import pathlib
 import sys
 import types
+from uuid import UUID
 
 import pulumi
 import pytest
@@ -36,6 +37,7 @@ ManagedStorageFileShare = _mod.ManagedStorageFileShare
 ContainerAppEnv = _mod.ContainerAppEnv
 
 from orbitcloud_graviton.pulumi_lib import AzureStack  # noqa: E402
+from test.resource_recorder import record  # noqa: E402
 
 # ---------------------------------------------------------------------------
 # Model validation tests
@@ -142,6 +144,20 @@ class TestManagedStorage:
         ms = ManagedStorage(name="data", file_shares=[])
         assert ms.file_shares == []
 
+    def test_naming_fields_default_to_none(self) -> None:
+        ms = ManagedStorage(name="data", file_shares=[])
+        assert ms.legacy_names is None
+        assert ms.account_name is None
+
+    def test_account_name_accepted(self) -> None:
+        ms = ManagedStorage(name="data", file_shares=[], account_name="stcaedata2test001")
+        assert ms.account_name == "stcaedata2test001"
+
+    @pytest.mark.parametrize("account_name", ["ab", "a" * 25, "My-Account", "my_account"])
+    def test_invalid_account_name_rejected(self, account_name: str) -> None:
+        with pytest.raises(ValidationError, match="account_name"):
+            ManagedStorage(name="data", file_shares=[], account_name=account_name)
+
 
 class TestContainerAppEnvConfigStorage:
     def test_storage_defaults_to_none(self) -> None:
@@ -160,32 +176,121 @@ class TestContainerAppEnvConfigStorage:
         assert config.storage is not None
         assert len(config.storage) == 1
 
-    def test_two_managed_storages_with_file_shares_rejected(self) -> None:
-        """Each storage account with file shares creates `FileServiceProperties` named after
-        the workload, so a second one has the same URN and the deployment fails."""
-        with pytest.raises(
-            ValidationError, match="Only one managed storage may define file shares"
-        ):
-            ContainerAppEnvConfig(
-                storage=[
-                    ManagedStorage(
-                        name="data", file_shares=[ManagedStorageFileShare(name="share1")]
-                    ),
-                    ManagedStorage(
-                        name="logs", file_shares=[ManagedStorageFileShare(name="logshare")]
-                    ),
-                ]
-            )
-
-    def test_one_managed_storage_with_file_shares_next_to_empty_ones_is_valid(self) -> None:
+    def test_two_managed_storages_with_file_shares_are_valid(self) -> None:
+        """Each account names its `FileServiceProperties` after itself once it uses scoped
+        names, so several managed storages may define file shares."""
         config = ContainerAppEnvConfig(
             storage=[
-                ManagedStorage(name="data", file_shares=[ManagedStorageFileShare(name="share1")]),
-                ManagedStorage(name="logs", file_shares=[]),
+                ManagedStorage(
+                    name="data",
+                    file_shares=[ManagedStorageFileShare(name="share1")],
+                    legacy_names=True,
+                ),
+                ManagedStorage(
+                    name="logs",
+                    file_shares=[ManagedStorageFileShare(name="logshare")],
+                    legacy_names=False,
+                ),
             ]
         )
         assert config.storage is not None
         assert len(config.storage) == 2
+
+    def test_one_managed_storage_with_file_shares_next_to_empty_ones_is_valid(self) -> None:
+        config = ContainerAppEnvConfig(
+            storage=[
+                ManagedStorage(
+                    name="data",
+                    file_shares=[ManagedStorageFileShare(name="share1")],
+                    legacy_names=True,
+                ),
+                ManagedStorage(name="logs", file_shares=[], legacy_names=False),
+            ]
+        )
+        assert config.storage is not None
+        assert len(config.storage) == 2
+
+    def test_several_managed_storages_must_set_legacy_names(self) -> None:
+        """Every storage exports its own output, so an environment that already has several
+        may keep legacy names on any one."""
+        storages = [
+            ManagedStorage(name="data", file_shares=[]),
+            ManagedStorage(name="logs", file_shares=[]),
+        ]
+        with pytest.raises(
+            ValidationError,
+            match=(
+                r"Several managed storages share this parent.*every storage keeps its own "
+                r"cae_storage_\{name\} output, so set true on any one of them.*"
+                r"Missing on: data, logs"
+            ),
+        ):
+            ContainerAppEnvConfig(storage=storages)
+
+    def test_one_managed_storage_keeps_legacy_names(self) -> None:
+        storages = [
+            ManagedStorage(name="data", file_shares=[], legacy_names=True),
+            ManagedStorage(name="logs", file_shares=[], legacy_names=True),
+        ]
+        with pytest.raises(ValidationError, match="Only one managed storage may set"):
+            ContainerAppEnvConfig(storage=storages)
+
+    def test_managed_storage_names_must_be_unique(self) -> None:
+        storages = [
+            ManagedStorage(name="data", file_shares=[], legacy_names=True),
+            ManagedStorage(name="data", file_shares=[], legacy_names=False),
+        ]
+        with pytest.raises(ValidationError, match=r"Managed storage names must be unique.*data"):
+            ContainerAppEnvConfig(storage=storages)
+
+    def test_derived_account_names_must_differ(self) -> None:
+        """Account names keep the first 8 letters and digits of the storage name."""
+        storages = [
+            ManagedStorage(name="datastore1", file_shares=[], legacy_names=True),
+            ManagedStorage(name="datastore2", file_shares=[], legacy_names=False),
+        ]
+        with pytest.raises(
+            ValidationError,
+            match=r"datastore1, datastore2 get the same storage account name.*set account_name",
+        ):
+            ContainerAppEnvConfig(storage=storages)
+
+    def test_account_name_resolves_a_derived_name_collision(self) -> None:
+        config = ContainerAppEnvConfig(
+            storage=[
+                ManagedStorage(name="datastore1", file_shares=[], legacy_names=True),
+                ManagedStorage(
+                    name="datastore2",
+                    file_shares=[],
+                    legacy_names=False,
+                    account_name="stcaeds2test001",
+                ),
+            ]
+        )
+        assert config.storage is not None
+
+    def test_account_names_must_differ(self) -> None:
+        storages = [
+            ManagedStorage(name="a", file_shares=[], legacy_names=True, account_name="stshared"),
+            ManagedStorage(name="b", file_shares=[], legacy_names=False, account_name="stshared"),
+        ]
+        with pytest.raises(ValidationError, match="get the same storage account name"):
+            ContainerAppEnvConfig(storage=storages)
+
+    def test_environment_storage_names_must_differ(self) -> None:
+        """`{storage}-{share}` names the environment storage."""
+        storages = [
+            ManagedStorage(
+                name="a-b", file_shares=[ManagedStorageFileShare(name="c")], legacy_names=True
+            ),
+            ManagedStorage(
+                name="a", file_shares=[ManagedStorageFileShare(name="b_c")], legacy_names=False
+            ),
+        ]
+        with pytest.raises(
+            ValidationError, match=r"environment storage names must be unique.*a-b-c"
+        ):
+            ContainerAppEnvConfig(storage=storages)
 
     def test_tags_defaults_to_none(self) -> None:
         config = ContainerAppEnvConfig()
@@ -380,16 +485,18 @@ def test_environment_storages_access_modes(stack: AzureStack) -> None:
 @pulumi.runtime.test
 def test_multiple_managed_storages(stack: AzureStack) -> None:
     """Multiple ManagedStorage entries create one storage account each, and an environment
-    storage per file share. Only one of them may define file shares."""
+    storage per file share."""
     config = ContainerAppEnvConfig(
         storage=[
             ManagedStorage(
                 name="data",
                 file_shares=[ManagedStorageFileShare(name="share1")],
+                legacy_names=True,
             ),
             ManagedStorage(
                 name="logs",
                 file_shares=[],
+                legacy_names=False,
             ),
         ]
     )
@@ -422,28 +529,118 @@ def test_single_managed_storage_aliases_previous_component_name(
 
 
 @pulumi.runtime.test
-def test_multiple_managed_storages_get_distinct_unaliased_components(
+def test_multiple_managed_storages_get_distinct_components(
     stack: AzureStack,
 ) -> pulumi.Output[None]:
-    """Several managed storages get their own component names and none claims the old one,
-    since Pulumi rejects two resources aliasing the same URN."""
+    """Several managed storages get their own component names. Only the one with legacy
+    names claims the old one, since Pulumi rejects two resources aliasing the same URN."""
     config = ContainerAppEnvConfig(
         storage=[
-            ManagedStorage(name="data", file_shares=[ManagedStorageFileShare(name="s1")]),
-            ManagedStorage(name="logs", file_shares=[]),
+            ManagedStorage(
+                name="data", file_shares=[ManagedStorageFileShare(name="s1")], legacy_names=True
+            ),
+            ManagedStorage(name="logs", file_shares=[], legacy_names=False),
         ]
     )
     cae = ContainerAppEnv(stack=stack, config=config)
     assert cae.storage_accounts is not None
     data, logs = cae.storage_accounts
-    assert data._aliases == []
+    assert len(data._aliases) == 1
     assert logs._aliases == []
 
-    def check(urns: list[str]) -> None:
-        assert urns[0].endswith("::st-stcaedatatest001"), urns[0]
-        assert urns[1].endswith("::st-stcaelogstest001"), urns[1]
+    def check(args: list[str]) -> None:
+        data_urn, logs_urn, data_alias = args
+        assert data_urn.endswith("::st-stcaedatatest001"), data_urn
+        assert logs_urn.endswith("::st-stcaelogstest001"), logs_urn
+        assert data_alias.endswith("Graviton:az_storage:StorageAccount::st-workload"), data_alias
 
-    return pulumi.Output.all(data.urn, logs.urn).apply(check)
+    return pulumi.Output.all(data.urn, logs.urn, *data._aliases).apply(check)
+
+
+class TestSeveralManagedStoragesWithFileShares:
+    """Two managed storages with file shares deploy side by side."""
+
+    @pytest.fixture(scope="class")
+    @classmethod
+    def recording(cls):
+        def program() -> None:
+            ContainerAppEnv(
+                stack=AzureStack(
+                    subscription_id=UUID("00000000-0000-0000-0000-000000000000"),
+                    tenant_id=UUID("00000000-0000-0000-0000-000000000000"),
+                    location="northeurope",
+                    workload_name="workload",
+                    env="test",
+                ),
+                config=ContainerAppEnvConfig(
+                    storage=[
+                        ManagedStorage(
+                            name="data",
+                            file_shares=[ManagedStorageFileShare(name="share")],
+                            legacy_names=True,
+                        ),
+                        ManagedStorage(
+                            name="logs",
+                            file_shares=[ManagedStorageFileShare(name="share")],
+                            legacy_names=False,
+                            account_name="stcaelogs2test001",
+                        ),
+                    ]
+                ),
+            )
+
+        return record(program)
+
+    def test_urns_are_unique(self, recording) -> None:
+        assert recording.duplicate_urns() == []
+        assert recording.aliases_claiming_registered_urns() == []
+
+    def test_one_file_service_properties_per_account(self, recording) -> None:
+        names = sorted(
+            r.name for r in recording.of_type("azure-native:storage:FileServiceProperties")
+        )
+        assert names == [
+            "stfsp-stcaelogs2test001.workload-test-neu-01",
+            "stfsp-workload-test-neu-01",
+        ]
+
+    def test_shares_per_account(self, recording) -> None:
+        names = sorted(r.name for r in recording.of_type("azure-native:storage:FileShare"))
+        assert names == ["stfs-share-test-neu-01", "stfs-stcaelogs2test001.share-test-neu-01"]
+
+    def test_account_name_names_the_account(self, recording) -> None:
+        names = sorted(r.name for r in recording.of_type("azure-native:storage:StorageAccount"))
+        assert names == ["ststcaedatatest001testneu01", "ststcaelogs2test001testneu01"]
+
+    def test_environment_storages(self, recording) -> None:
+        names = sorted(
+            r.name for r in recording.of_type("azure-native:app:ManagedEnvironmentsStorage")
+        )
+        assert names == ["caest-data-share", "caest-logs-share"]
+
+    def test_exports(self, recording) -> None:
+        assert sorted(recording.exports) == [
+            "cae_storage_data_storage_account",
+            "cae_storage_logs_storage_account",
+            "containerapp_env",
+        ]
+
+
+def test_full_account_names_are_checked_before_creating_accounts(stack: AzureStack) -> None:
+    """The config check cannot know `env`, so an override equal to a derived name is caught
+    when the environment creates its accounts."""
+    config = ContainerAppEnvConfig(
+        storage=[
+            ManagedStorage(name="data", file_shares=[], legacy_names=True),
+            ManagedStorage(
+                name="logs", file_shares=[], legacy_names=False, account_name="stcaedatatest001"
+            ),
+        ]
+    )
+    with pytest.raises(
+        ValueError, match="data, logs get the same storage account name stcaedatatest001"
+    ):
+        ContainerAppEnv(stack=stack, config=config)
 
 
 @pulumi.runtime.test

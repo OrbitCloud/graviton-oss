@@ -80,12 +80,16 @@ class TestUniqueStorageAccountConfigs:
         assert accounts[0].name is None
 
     def test_unique_names_are_valid(self) -> None:
-        accounts = _unique_accounts.validate_python([{"name": "alpha"}, {"name": "beta"}])
+        accounts = _unique_accounts.validate_python(
+            [{"name": "alpha", "legacy_names": True}, {"name": "beta", "legacy_names": False}]
+        )
         assert accounts is not None
         assert [account.name for account in accounts] == ["alpha", "beta"]
 
     def test_one_unnamed_account_next_to_named_ones_is_valid(self) -> None:
-        accounts = _unique_accounts.validate_python([{}, {"name": "alpha"}])
+        accounts = _unique_accounts.validate_python(
+            [{"legacy_names": True}, {"name": "alpha", "legacy_names": False}]
+        )
         assert accounts is not None
         assert len(accounts) == 2
 
@@ -228,7 +232,7 @@ class TestStorageAccountResourceNames:
 
 class TestCreateStorageAccounts:
     """The bases and `ContainerAppEnv` create their accounts here, so the alias rule lives in
-    one place: a lone account keeps its old component's state, several claim no alias."""
+    one place: only the account with legacy names keeps its old component's state."""
 
     def test_no_configs_creates_nothing(self, stack: AzureStack) -> None:
         assert create_storage_accounts(stack=stack, configs=[]) == []
@@ -251,12 +255,14 @@ class TestCreateStorageAccounts:
     def test_several_accounts_get_distinct_unaliased_components(
         self, stack: AzureStack
     ) -> pulumi.Output[None]:
-        """Pulumi fails an update when two resources claim the same existing alias, so adding
-        a second account to a stack must not alias any of them."""
+        """An unnamed legacy account is `st-{workload_name}` itself, so no account claims it."""
         parent = pulumi.ComponentResource("test:index:Parent", "parent")
         accounts = create_storage_accounts(
             stack=stack,
-            configs=[StorageAccountConfig(name="alpha"), StorageAccountConfig()],
+            configs=[
+                StorageAccountConfig(name="alpha", legacy_names=False),
+                StorageAccountConfig(legacy_names=True),
+            ],
             opts=pulumi.ResourceOptions(parent=parent),
         )
 
@@ -272,10 +278,34 @@ class TestCreateStorageAccounts:
         ).apply(check)
 
     @pulumi.runtime.test
+    def test_only_the_named_legacy_account_aliases_the_previous_component_name(
+        self, stack: AzureStack
+    ) -> pulumi.Output[None]:
+        """Pulumi fails an update when two resources claim the same existing alias; only one
+        account of a list has legacy names, so only it claims `st-{workload_name}`."""
+        accounts = create_storage_accounts(
+            stack=stack,
+            configs=[
+                StorageAccountConfig(name="alpha", legacy_names=False),
+                StorageAccountConfig(name="beta", legacy_names=True),
+            ],
+        )
+
+        def check(aliases: list[list[str]]) -> None:
+            assert aliases[0] == [], aliases
+            assert len(aliases[1]) == 1, aliases
+            assert aliases[1][0].endswith(f"{COMPONENT_TYPE}::st-workload"), aliases
+
+        return pulumi.Output.all(*(_resolve_aliases(sa) for sa in accounts)).apply(check)
+
+    @pulumi.runtime.test
     def test_stack_for_picks_each_accounts_stack(self, stack: AzureStack) -> None:
         accounts = create_storage_accounts(
             stack=stack,
-            configs=[StorageAccountConfig(name="alpha"), StorageAccountConfig(name="beta")],
+            configs=[
+                StorageAccountConfig(name="alpha", legacy_names=True),
+                StorageAccountConfig(name="beta", legacy_names=False),
+            ],
             stack_for=lambda config: stack.model_copy(update={"exports_prefix": config.name}),
         )
 

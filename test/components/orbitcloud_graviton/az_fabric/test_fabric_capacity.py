@@ -15,6 +15,7 @@ set_mocks()
 from orbitcloud_graviton.az_fabric import (  # noqa: E402
     FabricCapacity,
     FabricCapacityConfig,
+    FabricCapacityOverageConfig,
     FabricCapacitySku,
 )
 from orbitcloud_graviton.pulumi_lib import AzureStack  # noqa: E402
@@ -51,6 +52,7 @@ def test_config_defaults() -> None:
     assert config.name is None
     assert config.location is None
     assert config.tags is None
+    assert config.overage is None
 
 
 def test_config_forbids_extra() -> None:
@@ -61,6 +63,7 @@ def test_config_forbids_extra() -> None:
 @pytest.mark.parametrize(
     "sku",
     [
+        "F0",
         "F2",
         "F4",
         "F8",
@@ -121,6 +124,53 @@ def test_name_accepts_letters_digits_and_inner_hyphens(name: str) -> None:
 def test_name_rejects_characters_azure_does_not_allow(name: str) -> None:
     with pytest.raises(ValueError):
         _config(name=name)
+
+
+def test_overage_accepts_enabled_with_threshold() -> None:
+    config = _config(overage={"enabled": True, "threshold_capacity_unit_hours": 12})
+
+    assert config.overage == FabricCapacityOverageConfig(
+        enabled=True, threshold_capacity_unit_hours=12
+    )
+
+
+def test_overage_accepts_zero_threshold() -> None:
+    config = _config(overage={"enabled": True, "threshold_capacity_unit_hours": 0})
+
+    assert config.overage is not None
+    assert config.overage.threshold_capacity_unit_hours == 0
+
+
+def test_overage_rejects_negative_threshold() -> None:
+    with pytest.raises(ValueError, match="threshold_capacity_unit_hours"):
+        _config(overage={"enabled": True, "threshold_capacity_unit_hours": -1})
+
+
+def test_overage_enabled_requires_threshold() -> None:
+    with pytest.raises(ValueError, match="threshold_capacity_unit_hours"):
+        _config(overage={"enabled": True})
+
+
+def test_overage_disabled_needs_no_threshold() -> None:
+    config = _config(overage={"enabled": False})
+
+    assert config.overage == FabricCapacityOverageConfig(enabled=False)
+
+
+def test_overage_forbids_extra() -> None:
+    with pytest.raises(ValueError):
+        _config(overage={"enabled": False, "unknown": "value"})
+
+
+@pytest.mark.parametrize(
+    "overage",
+    [{"enabled": True, "threshold_capacity_unit_hours": 12}, {"enabled": False}],
+)
+def test_overage_is_rejected_on_f0(overage: dict[str, Any]) -> None:
+    # Microsoft: "Capacity overage works only with provisioned capacity. It
+    # doesn't apply to F0 capacities." (enable-capacity-overage.md)
+    with pytest.raises(ValueError, match="overage doesn't apply to F0"):
+        _config(sku="F0", overage=overage)
 
 
 # --- Name validation ---
@@ -213,6 +263,122 @@ def test_sku_maps_to_fabric_tier() -> None:
         assert sku.tier == fabric.RpSkuTier.FABRIC
 
     return component.capacity.sku.apply(check)  # type: ignore[return-value]
+
+
+@pulumi.runtime.test
+def test_f0_sku_maps_to_fabric_tier() -> None:
+    component = FabricCapacity(stack=_make_stack(), config=_config(sku=FabricCapacitySku.F0))
+
+    def check(sku) -> None:
+        assert sku.name == "F0"
+        assert sku.tier == fabric.RpSkuTier.FABRIC
+
+    return component.capacity.sku.apply(check)  # type: ignore[return-value]
+
+
+# --- Overage ---
+
+
+@pulumi.runtime.test
+def test_omitted_overage_keeps_the_stable_api_version_and_sends_nothing() -> None:
+    with patch.object(fabric, "FabricCapacityArgs", wraps=fabric.FabricCapacityArgs) as spy:
+        component = FabricCapacity(stack=_make_stack(), config=_config())
+
+    assert isinstance(component.capacity, fabric.FabricCapacity)
+    assert "overage" not in spy.call_args.kwargs
+    assert not hasattr(component.capacity, "overage")
+
+
+@pulumi.runtime.test
+def test_overage_uses_an_api_version_that_has_it() -> None:
+    component = FabricCapacity(
+        stack=_make_stack(),
+        config=_config(overage={"enabled": True, "threshold_capacity_unit_hours": 12}),
+    )
+
+    assert component.capacity._type == "azure-native:fabric/v20260801preview:FabricCapacity"
+
+
+@pulumi.runtime.test
+def test_overage_capacity_keeps_the_resource_name() -> None:
+    component = FabricCapacity(
+        stack=_make_stack(),
+        config=_config(overage={"enabled": False}),
+    )
+
+    assert component.capacity._name == "fctestworkloadtestneu01"
+
+
+@pulumi.runtime.test
+def test_overage_capacity_aliases_the_stable_type() -> None:
+    # Turning overage on for an existing capacity must update it, not replace it.
+    component = FabricCapacity(
+        stack=_make_stack(),
+        config=_config(overage={"enabled": False}),
+    )
+
+    def check(urns: list[str]) -> None:
+        assert any(
+            urn.endswith("$azure-native:fabric:FabricCapacity::fctestworkloadtestneu01")
+            for urn in urns
+        )
+
+    return pulumi.Output.all(*component.capacity._aliases).apply(check)  # type: ignore[return-value]
+
+
+@pytest.mark.parametrize(
+    ("overage", "expected"),
+    [
+        (
+            {"enabled": True, "threshold_capacity_unit_hours": 12},
+            {"state": "Enabled", "thresholdCapacityUnitHours": 12},
+        ),
+        (
+            {"enabled": False, "threshold_capacity_unit_hours": 0},
+            {"state": "Disabled", "thresholdCapacityUnitHours": 0},
+        ),
+        ({"enabled": False}, {"state": "Disabled"}),
+    ],
+)
+@pulumi.runtime.test
+def test_overage_maps_to_state_and_threshold(
+    overage: dict[str, Any], expected: dict[str, Any]
+) -> None:
+    component = FabricCapacity(stack=_make_stack(), config=_config(overage=overage))
+
+    def check(value) -> None:
+        assert value == expected
+
+    return component.capacity.overage.apply(check)  # type: ignore[return-value]
+
+
+@pulumi.runtime.test
+def test_overage_capacity_sends_the_same_properties() -> None:
+    stack = _make_stack(tags={"env": "test"})
+    component = FabricCapacity(
+        stack=stack,
+        config=_config(
+            sku=FabricCapacitySku.F64,
+            overage={"enabled": True, "threshold_capacity_unit_hours": 12},
+        ),
+    )
+
+    def check(args: list[Any]) -> None:
+        capacity_name, sku, administration, location, tags = args
+        assert capacity_name == "fctestworkloadtestneu01"
+        assert sku == {"name": "F64", "tier": "Fabric"}
+        assert administration == {"members": ADMINS}
+        assert location == "northeurope"
+        assert tags == {"env": "test"}
+
+    capacity = component.capacity
+    return pulumi.Output.all(  # type: ignore[return-value]
+        capacity.capacityName,  # type: ignore[attr-defined]
+        capacity.sku,
+        capacity.administration,
+        capacity.location,
+        capacity.tags,
+    ).apply(check)
 
 
 @pulumi.runtime.test

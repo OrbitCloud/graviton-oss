@@ -2,10 +2,11 @@
 
 import re
 from enum import StrEnum
+from typing import Any
 
 import pulumi
 from pulumi_azure_native import fabric
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from orbitcloud_graviton.az_lib import resource_namer
 from orbitcloud_graviton.pulumi_lib import AzureStack
@@ -14,10 +15,24 @@ from orbitcloud_graviton.pulumi_lib import AzureStack
 # digits, starting with a letter. Hyphens are not allowed.
 CAPACITY_NAME_PATTERN: re.Pattern[str] = re.compile(r"^[a-z][a-z0-9]{2,62}$")
 
+# pulumi-azure-native 3.x builds fabric.FabricCapacity on API version 2023-11-01,
+# which has no "overage" property; 2026-08-01-preview is the first that has it.
+# The azure-native provider still serves that version under its explicit type
+# token, so a capacity with overage set uses it, through the same provider.
+# Without overage the capacity stays on fabric.FabricCapacity, so existing
+# capacities see no diff. The aliases make switching between the two an update.
+OVERAGE_CAPACITY_TYPE: str = "azure-native:fabric/v20260801preview:FabricCapacity"
+
 
 class FabricCapacitySku(StrEnum):
-    """Fabric capacity sizes (F SKUs); the number is the capacity units (CUs)."""
+    """Fabric capacity sizes (F SKUs); the number is the provisioned capacity units (CUs).
 
+    F0 (preview) provisions no CUs and has no fixed cost: every billing category is
+    billed on demand, pay per use, within the spend limits set per category in the
+    Fabric admin portal.
+    """
+
+    F0 = "F0"
     F2 = "F2"
     F4 = "F4"
     F8 = "F8"
@@ -31,6 +46,33 @@ class FabricCapacitySku(StrEnum):
     F2048 = "F2048"
     F4096 = "F4096"
     F8192 = "F8192"
+
+
+class FabricCapacityOverageConfig(BaseModel):
+    """Capacity overage: pay (at 3x the pay-as-you-go rate) for usage that would
+    otherwise throttle the capacity, up to a rolling 24-hour threshold.
+
+    Not for F0, which has no provisioned CUs to go over.
+    """
+
+    enabled: bool
+    # Rolling 24-hour threshold in CU hours; reaching it throttles the capacity.
+    # Required when enabled. Needs Fabric quota of 1/24th of the value.
+    threshold_capacity_unit_hours: int | None = Field(default=None, ge=0)
+
+    model_config = ConfigDict(extra="forbid")
+
+    @model_validator(mode="after")
+    def _require_threshold_when_enabled(self) -> "FabricCapacityOverageConfig":
+        if self.enabled and self.threshold_capacity_unit_hours is None:
+            raise ValueError("threshold_capacity_unit_hours is required when overage is enabled")
+        return self
+
+    def to_args(self) -> dict[str, str | int]:
+        args: dict[str, str | int] = {"state": "Enabled" if self.enabled else "Disabled"}
+        if self.threshold_capacity_unit_hours is not None:
+            args["thresholdCapacityUnitHours"] = self.threshold_capacity_unit_hours
+        return args
 
 
 class FabricCapacityConfig(BaseModel):
@@ -51,6 +93,11 @@ class FabricCapacityConfig(BaseModel):
     # Merged over the stack tags; these win on conflicting keys.
     tags: dict[str, str] | None = None
 
+    # Capacity overage. None leaves the property out (the capacity keeps API
+    # version 2023-11-01). Removing it later doesn't turn overage off in Azure:
+    # set enabled=False for that.
+    overage: FabricCapacityOverageConfig | None = None
+
     model_config = ConfigDict(arbitrary_types_allowed=True, extra="forbid")
 
     @field_validator("administrators")
@@ -61,6 +108,49 @@ class FabricCapacityConfig(BaseModel):
         if any(isinstance(member, str) and not member.strip() for member in members):
             raise ValueError("administrators must not contain blank members")
         return members
+
+    @model_validator(mode="after")
+    def _reject_overage_on_f0(self) -> "FabricCapacityConfig":
+        # "Capacity overage works only with provisioned capacity. It doesn't apply
+        # to F0 capacities." (Microsoft Fabric docs, enable-capacity-overage.md)
+        if self.sku is FabricCapacitySku.F0 and self.overage is not None:
+            raise ValueError(
+                "overage doesn't apply to F0 capacities, which have no provisioned CUs; "
+                "limit F0 spend with the per-category spend limits in the Fabric admin portal"
+            )
+        return self
+
+
+class _FabricCapacityWithOverage(pulumi.CustomResource):
+    """Microsoft.Fabric/capacities at API version 2026-08-01-preview, which has overage."""
+
+    capacityName: pulumi.Output[str]
+    name: pulumi.Output[str]
+    location: pulumi.Output[str]
+    tags: pulumi.Output[dict[str, str] | None]
+    sku: pulumi.Output[dict[str, Any]]
+    administration: pulumi.Output[dict[str, Any]]
+    overage: pulumi.Output[dict[str, Any]]
+
+    def __init__(
+        self,
+        resource_name: str,
+        props: dict[str, Any],
+        opts: pulumi.ResourceOptions,
+    ) -> None:
+        aliases = pulumi.ResourceOptions(
+            aliases=[
+                pulumi.Alias(type_="azure-native:fabric:FabricCapacity"),
+                pulumi.Alias(type_="azure-native:fabric/v20231101:FabricCapacity"),
+                pulumi.Alias(type_="azure-native:fabric/v20250115preview:FabricCapacity"),
+            ]
+        )
+        super().__init__(
+            OVERAGE_CAPACITY_TYPE,
+            resource_name,
+            {**props, "name": None, "azureApiVersion": None},
+            pulumi.ResourceOptions.merge(opts, aliases),
+        )
 
 
 class FabricCapacity(pulumi.ComponentResource):
@@ -88,7 +178,7 @@ class FabricCapacity(pulumi.ComponentResource):
             opts1=opts, opts2=pulumi.ResourceOptions(parent=self)
         )
 
-        self.capacity: fabric.FabricCapacity = self._capacity()
+        self.capacity: fabric.FabricCapacity | _FabricCapacityWithOverage = self._capacity()
 
         self._outputs()
 
@@ -128,8 +218,23 @@ class FabricCapacity(pulumi.ComponentResource):
         tags: dict[str, str] = {**(self.stack.tags or {}), **(self.config.tags or {})}
         return tags or None
 
-    def _capacity(self) -> fabric.FabricCapacity:
+    def _capacity(self) -> fabric.FabricCapacity | _FabricCapacityWithOverage:
         capacity_name: str = self._capacity_name()
+
+        if self.config.overage is not None:
+            return _FabricCapacityWithOverage(
+                resource_name=capacity_name,
+                props={
+                    "capacityName": capacity_name,
+                    "resourceGroupName": self.stack.resource_group.name,
+                    "location": self.config.location or self.stack.resource_group.location,
+                    "tags": self._tags(),
+                    "sku": {"name": self.config.sku.value, "tier": "Fabric"},
+                    "administration": {"members": self.config.administrators},
+                    "overage": self.config.overage.to_args(),
+                },
+                opts=self._opts,
+            )
 
         return fabric.FabricCapacity(
             resource_name=capacity_name,

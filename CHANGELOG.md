@@ -1,5 +1,28 @@
 # Changelog
 
+## [0.102.0](https://github.com/OrbitCloud/graviton-oss/compare/v0.101.0...v0.102.0) (2026-12-18)
+
+
+### Features
+
+* **az_fabric:** add the F0 SKU and capacity overage ([#340](https://github.com/OrbitCloud/graviton-oss/issues/340)) ([321dba3](https://github.com/OrbitCloud/graviton-oss/commit/321dba3c85565aabf3760974f7760f5a8023dbc0))
+
+
+### Bug Fixes
+
+* **az_fabric:** build capacity names the way stack.name_for does ([8f7f75b](https://github.com/OrbitCloud/graviton-oss/commit/8f7f75bc423c341dbef961c33443a1de628732b0))
+* **az_fabric:** drop separators from the stack env and workload in capacity names ([0e9ee26](https://github.com/OrbitCloud/graviton-oss/commit/0e9ee2621fb8b067b544ccd20f83b371d9182952))
+* **az_network:** accept IPv4Network instances in public/private network types ([97a13e6](https://github.com/OrbitCloud/graviton-oss/commit/97a13e69e19e7f14ccd00df6b37a185c8bff7d32))
+* **deps:** require pydantic 2.11 ([1a31b1f](https://github.com/OrbitCloud/graviton-oss/commit/1a31b1fc7103468471d2a5e95380bbb2050624cd))
+* **deps:** require pydantic-settings 2.13 ([83c39d4](https://github.com/OrbitCloud/graviton-oss/commit/83c39d4c8cde21f6d203bc5a3fbf48ce71bf7381))
+* stop passing the deprecated field_name to pydantic-core validators ([1838306](https://github.com/OrbitCloud/graviton-oss/commit/18383065bd56d885f4e741dc3b8e2323d6d53955))
+* **templates:** make scaffolded components and bases import and lint cleanly ([43a9d01](https://github.com/OrbitCloud/graviton-oss/commit/43a9d01732e48b347f16b5df50ab3d2f8d46a6e0))
+
+
+### Refactors
+
+* **acme_ssl:** drop the deprecated cryptography backend argument ([7c4bd66](https://github.com/OrbitCloud/graviton-oss/commit/7c4bd669601aa41c54177446e86d2375dea72771))
+
 ## [0.101.0](https://github.com/OrbitCloud/graviton-oss/compare/0.100.1...v0.101.0) (2026-12-16)
 
 

@@ -2072,16 +2072,16 @@ wheels = [
 
 [[package]]
 name = "pulumiverse-acme"
-version = "0.24.0"
+version = "0.24.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "parver" },
     { name = "pulumi" },
     { name = "semver" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/c8/69/d69d13c67fe8239df0f6f7e9c5c37c7f08960d8be3ccd329246d155e6063/pulumiverse_acme-0.24.0.tar.gz", hash = "sha256:7328b3135b634268417afbcc88d17d96818b53a7f382e9ea986cf7eac7d5cda5", size = 17279, upload-time = "2026-12-16T16:43:33.05Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/94/21/a80e87888522219c4a69b69316534c657b33db360b6439147d907c8bc8af/pulumiverse_acme-0.24.1.tar.gz", hash = "sha256:835f2638d4250de9501ba1c46f9065d317c903ea3c88987703ded16da7180873", size = 17265, upload-time = "2026-12-19T09:29:34.668Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/ca/02/45e2f7b9b642e2ab53f38200eba5c30b90422144713177e16757ebf987d5/pulumiverse_acme-0.24.0-py3-none-any.whl", hash = "sha256:9d27ded49345fafc1a337e14e2b87371773de0d00dade64559d3a9c20bf981b6", size = 21753, upload-time = "2026-12-16T16:43:32.175Z" },
+    { url = "https://files.pythonhosted.org/packages/39/59/170a7c2758a8d4f519e38905c20287820f8367b33fb29a21a6994ee532ea/pulumiverse_acme-0.24.1-py3-none-any.whl", hash = "sha256:e8f42c3dcce8191c0513d1da07b66ef83aa43c51b3233680edf68b7ebf9cdad7", size = 21753, upload-time = "2026-12-19T09:29:33.806Z" },
 ]
 
 [[package]]

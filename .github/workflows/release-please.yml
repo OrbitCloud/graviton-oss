@@ -23,7 +23,7 @@ jobs:
     steps:
       # An App token, not GITHUB_TOKEN: pushes and PRs made with GITHUB_TOKEN don't
       # start other workflows, so CI would never run on the release PR.
-      - uses: actions/create-github-app-token@v3.4.0
+      - uses: actions/create-github-app-token@v3.5.0
         id: bot-token
         with:
           client-id: ${{ vars.GRAVITON_BOT_CLIENT_ID }}
@@ -33,7 +33,7 @@ jobs:
 
       # Pinned to a commit: this third-party action gets a token that can write to the
       # repo. Dependabot bumps the SHA and the version comment together.
-      - uses: googleapis/release-please-action@551209b7dd10cb61b2fbcdce28aa097d1e689759 # v5.0.3
+      - uses: googleapis/release-please-action@27f1e904f8f8f51ba798e71484ab92895a74d0dc # v5.0.4
         id: release
         with:
           token: ${{ steps.bot-token.outputs.token }}
